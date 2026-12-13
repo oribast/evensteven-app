@@ -1,0 +1,418 @@
+@page "/"
+@layout LandingLayout
+@using System.Globalization
+
+<PageTitle>EvenSteven | Делите счета, а не дружбу</PageTitle>
+
+<div class="es-page @(_isLightTheme ? "theme-light" : "")">
+    <div class="es-grain" aria-hidden="true"></div>
+    <div class="es-glow es-glow--top" aria-hidden="true"></div>
+    <div class="es-glow es-glow--right" aria-hidden="true"></div>
+
+    <!-- Fixed Top Navigation -->
+    <header class="es-nav fixed-top">
+        <div class="container-xl d-flex align-items-center justify-content-between gap-3">
+            <a href="/" class="es-brand">
+                <span>EVENSTEVEN</span>
+            </a>
+
+            <nav class="es-nav-links d-none d-lg-flex" aria-label="Навигация">
+                <a href="#features">Возможности</a>
+                <a href="#workflow">Как это работает</a>
+            </nav>
+
+            <div class="es-nav-actions d-none d-lg-flex align-items-center gap-3">
+                <button type="button"
+                        class="es-theme-btn"
+                        aria-label="Переключить тему"
+                        title="Переключить тему"
+                        @onclick="ToggleTheme">
+                    @(_isLightTheme ? "☾" : "☀")
+                </button>
+                <a href="#launch" class="es-btn es-btn--sm">
+                    <span>Создать комнату</span>
+                    <span class="es-arrow">↗</span>
+                </a>
+            </div>
+
+            <div class="d-flex d-lg-none align-items-center gap-2">
+                <button type="button"
+                        class="es-theme-btn"
+                        aria-label="Переключить тему"
+                        @onclick="ToggleTheme">
+                    @(_isLightTheme ? "☾" : "☀")
+                </button>
+                <button type="button"
+                        class="es-burger"
+                        aria-label="Открыть меню"
+                        aria-expanded="@_mobileMenuOpen"
+                        @onclick="ToggleMobileMenu">
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+        </div>
+
+        @if (_mobileMenuOpen)
+        {
+            <div class="es-mobile-menu d-lg-none">
+                <div class="container-xl d-flex flex-column gap-3 py-3">
+                    <a href="#features" @onclick="CloseMobileMenu">Возможности</a>
+                    <a href="#workflow" @onclick="CloseMobileMenu">Как это работает</a>
+                    <a href="#launch" class="es-btn es-btn--primary w-100" @onclick="CloseMobileMenu">
+                        <span>Создать комнату</span>
+                        <span class="es-arrow">↗</span>
+                    </a>
+                </div>
+            </div>
+        }
+    </header>
+
+    <!-- Main Content -->
+    <main class="es-main">
+        <!-- Hero Section -->
+        <section class="es-hero" id="launch">
+            <div class="container-xl">
+                <div class="row align-items-center g-4 g-xl-5">
+                    <div class="col-12 col-lg-7">
+                        <div class="es-eyebrow es-reveal" style="--d: 0ms;">
+                            <span class="es-mono">[01]</span>
+                            <span>ЧЕСТНЫЙ РАСЧЁТ ОБЩИХ ТРАТ</span>
+                        </div>
+
+                        <h1 class="es-h1 es-reveal" style="--d: 90ms;">
+                            Делите счета.<br />
+                            Берегите друзей<br />
+                            <span class="es-serif-italic">до копейки.</span>
+                        </h1>
+
+                        <p class="es-lead es-reveal" style="--d: 180ms;">
+                            Создайте общую комнату за пару секунд. Записывайте траты,
+                            делите остатки без округления «на глаз» и сразу видите,
+                            кто кому и сколько должен, без аккаунтов и лишних таблиц.
+                        </p>
+
+                        <!-- Action Switcher: Create / Join -->
+                        <div class="es-launch-card es-reveal" style="--d: 260ms;">
+                            <div class="es-tabs" role="tablist">
+                                <button type="button"
+                                        class="es-tab @(_activeTab == "create" ? "is-active" : "")"
+                                        @onclick='() => SetTab("create")'>
+                                    Создать комнату
+                                </button>
+                                <button type="button"
+                                        class="es-tab @(_activeTab == "join" ? "is-active" : "")"
+                                        @onclick='() => SetTab("join")'>
+                                    Войти по коду
+                                </button>
+                            </div>
+
+                            @if (_activeTab == "create")
+                            {
+                                <form class="d-flex flex-column flex-sm-row gap-2" @onsubmit="HandleCreateRoom" @onsubmit:preventDefault>
+                                    <input type="text"
+                                           class="es-input flex-grow-1"
+                                           placeholder="Например: Поездка в Сочи, Соседи..."
+                                           maxlength="60"
+                                           @bind="_roomTitle" />
+                                    <button type="submit" class="es-btn es-btn--primary">
+                                        <span>Создать</span>
+                                        <span class="es-arrow">→</span>
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form class="d-flex flex-column flex-sm-row gap-2" @onsubmit="HandleJoinRoom" @onsubmit:preventDefault>
+                                    <input type="text"
+                                           class="es-input es-mono flex-grow-1"
+                                           placeholder="Код из 8 символов (напр. aB9xK2pQ)"
+                                           maxlength="8"
+                                           @bind="_inviteCode" />
+                                    <button type="submit" class="es-btn es-btn--primary">
+                                        <span>Войти</span>
+                                        <span class="es-arrow">→</span>
+                                    </button>
+                                </form>
+                            }
+
+                            @if (!string.IsNullOrEmpty(_actionFeedback))
+                            {
+                                <div class="es-feedback @(_isActionError ? "es-feedback--error" : "") es-mono">@_actionFeedback</div>
+                            }
+                        </div>
+
+                        <div class="es-metrics d-flex flex-wrap align-items-center gap-3 gap-sm-4 es-reveal" style="--d: 340ms;">
+                            <div class="es-metric">
+                                <span class="es-metric-val es-mono">0,00 ₽</span>
+                                <span class="es-metric-lbl">Потерянных копеек</span>
+                            </div>
+                            <div class="es-metric-sep d-none d-sm-block"></div>
+                            <div class="es-metric">
+                                <span class="es-metric-val es-mono">8 СИМВ.</span>
+                                <span class="es-metric-lbl">Код приглашения</span>
+                            </div>
+                            <div class="es-metric-sep d-none d-sm-block"></div>
+                            <div class="es-metric">
+                                <span class="es-metric-val es-mono">100%</span>
+                                <span class="es-metric-lbl">Без регистрации</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Live Split Widget -->
+                    <div class="col-12 col-lg-5 es-reveal" style="--d: 200ms;">
+                        <div class="es-widget">
+                            <div class="es-widget-head">
+                                <div>
+                                    <span class="es-mono es-widget-kicker">ПРЕВЬЮ АЛГОРИТМА</span>
+                                    <h2 class="es-widget-title">Точное деление</h2>
+                                </div>
+                                <span class="es-badge es-mono">EVENSTEVEN CORE</span>
+                            </div>
+
+                            <div class="es-presets">
+                                <button type="button" class="es-chip" @onclick="() => ApplyPreset(245000, 3)">Пицца · 2 450 ₽ / 3</button>
+                                <button type="button" class="es-chip" @onclick="() => ApplyPreset(1850000, 5)">Домик · 18 500 ₽ / 5</button>
+                                <button type="button" class="es-chip" @onclick="() => ApplyPreset(100000, 3)">Кофе · 1 000 ₽ / 3</button>
+                            </div>
+
+                            <div class="row g-2 mb-3">
+                                <div class="col-12 col-sm-6">
+                                    <div class="es-control-group">
+                                        <label class="es-mono">СУММА (₽)</label>
+                                        <input type="number"
+                                               class="es-num-input es-mono"
+                                               min="0.01"
+                                               step="0.01"
+                                               value="@((_amountCents / 100m).ToString("0.00", CultureInfo.InvariantCulture))"
+                                               @onchange="OnAmountChanged" />
+                                    </div>
+                                </div>
+
+                                <div class="col-12 col-sm-6">
+                                    <div class="es-control-group">
+                                        <label class="es-mono">УЧАСТНИКИ (@_participantCount)</label>
+                                        <div class="es-stepper">
+                                            <button type="button" class="es-step-btn" @onclick="() => ChangeParticipants(-1)" disabled="@(_participantCount <= 2)">−</button>
+                                            <span class="es-mono">@_participantCount</span>
+                                            <button type="button" class="es-step-btn" @onclick="() => ChangeParticipants(1)" disabled="@(_participantCount >= 6)">+</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="es-shares">
+                                @foreach (var item in GetPreviewShares())
+                                {
+                                    <div class="es-share-row">
+                                        <div class="es-share-user">
+                                            <span class="es-avatar es-mono">@item.Initial</span>
+                                            <span>@item.Name</span>
+                                            @if (item.HasRemainder)
+                                            {
+                                                <span class="es-rem-tag es-mono">+1 коп.</span>
+                                            }
+                                        </div>
+                                        <span class="es-share-amt es-mono">@FormatKopecks(item.ShareCents)</span>
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="es-widget-foot es-mono">
+                                <span>ИТОГО РАСПРЕДЕЛЕНО</span>
+                                <span class="es-accent-text">@FormatKopecks(_amountCents)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bento Features Grid -->
+        <section class="es-section" id="features">
+            <div class="container-xl">
+                <div class="es-section-head">
+                    <span class="es-mono es-eyebrow-sm">[02] АРХИТЕКТУРА</span>
+                    <h2 class="es-h2">Сделано для компаний, <span class="es-serif-italic">а не для Excel.</span></h2>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-12 col-lg-8">
+                        <article class="es-bento-card h-100">
+                            <span class="es-card-num es-mono">01</span>
+                            <h3>Комнаты без лишних барьеров</h3>
+                            <p>Создайте комнату одним названием и отправьте друзьям 8-символьный код. Никаких скачиваний, подтверждений почты и паролей.</p>
+                        </article>
+                    </div>
+
+                    <div class="col-12 col-lg-4">
+                        <article class="es-bento-card h-100">
+                            <span class="es-card-num es-mono">02</span>
+                            <h3>Математика до копейки</h3>
+                            <p>Целочисленные расчёты в копейках гарантируют, что сумма долей всегда сходится с чеком. Лишние копейки распределяются честно.</p>
+                        </article>
+                    </div>
+
+                    <div class="col-12 col-lg-4">
+                        <article class="es-bento-card h-100">
+                            <span class="es-card-num es-mono">03</span>
+                            <h3>Живые балансы</h3>
+                            <p>Каждая трата и отмена автоматически пересчитывают баланс участников: сразу видно, кто в плюсе, а кто должен.</p>
+                        </article>
+                    </div>
+
+                    <div class="col-12 col-lg-8">
+                        <article class="es-bento-card h-100">
+                            <span class="es-card-num es-mono">04</span>
+                            <h3>Ключ редактирования и чистые отмены</h3>
+                            <p>Ошиблись в чеке? Отмените трату в один клик с сохранением истории и синхронизацией версии комнаты.</p>
+                        </article>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3-Step Workflow -->
+        <section class="es-section" id="workflow">
+            <div class="container-xl">
+                <div class="es-section-head">
+                    <span class="es-mono es-eyebrow-sm">[03] СЦЕНАРИЙ</span>
+                    <h2 class="es-h2">Три шага к <span class="es-serif-italic">балансу.</span></h2>
+                </div>
+
+                <div class="row g-0 es-steps">
+                    <div class="col-12 col-md-4 es-step">
+                        <span class="es-step-idx es-mono">01 / СТАРТ</span>
+                        <h3>Откройте комнату</h3>
+                        <p>Задайте название поездки, ужина или квартиры и получите короткий код.</p>
+                    </div>
+                    <div class="col-12 col-md-4 es-step">
+                        <span class="es-step-idx es-mono">02 / УЧЁТ</span>
+                        <h3>Добавляйте траты</h3>
+                        <p>Укажите, кто платил и на кого делить, а алгоритм сам разнесёт суммы.</p>
+                    </div>
+                    <div class="col-12 col-md-4 es-step">
+                        <span class="es-step-idx es-mono">03 / РАСЧЁТ</span>
+                        <h3>Закройте счёт</h3>
+                        <p>Посмотрите итоговый баланс каждого участника и переведите разницу.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Final CTA -->
+        <section class="es-cta">
+            <div class="container-xl">
+                <span class="es-mono es-eyebrow-sm">ГОТОВЫ НАЧАТЬ?</span>
+                <h2 class="es-cta-title">
+                    Хватит считать в уме<br />
+                    <span class="es-serif-italic">за общим столом.</span>
+                </h2>
+                <a href="#launch" class="es-btn es-btn--primary es-btn--lg">
+                    <span>Открыть комнату сейчас</span>
+                    <span class="es-arrow">↑</span>
+                </a>
+            </div>
+        </section>
+    </main>
+
+    <footer class="es-footer es-mono">
+        <div class="container-xl d-flex justify-content-between gap-2">
+            <span>EVENSTEVEN</span>
+            <span>2026</span>
+        </div>
+    </footer>
+</div>
+
+@code {
+    private static readonly string[] SampleNames = ["Аня", "Максим", "Дима", "Катя", "Илья", "Лена"];
+    private static readonly CultureInfo RuCulture = CultureInfo.GetCultureInfo("ru-RU");
+
+    // TODO: Extract theme state to ThemeService with localStorage key 'color-theme' (default: 'light')
+    private bool _isLightTheme = true;
+    private bool _mobileMenuOpen;
+    private string _activeTab = "create";
+    private string _roomTitle = string.Empty;
+    private string _inviteCode = string.Empty;
+    private string? _actionFeedback;
+    private bool _isActionError;
+
+    private long _amountCents = 245000;
+    private int _participantCount = 3;
+
+    private void ToggleTheme() => _isLightTheme = !_isLightTheme;
+
+    private void ToggleMobileMenu() => _mobileMenuOpen = !_mobileMenuOpen;
+
+    private void CloseMobileMenu() => _mobileMenuOpen = false;
+
+    private void SetTab(string tab)
+    {
+        _activeTab = tab;
+        _actionFeedback = null;
+        _isActionError = false;
+    }
+
+    private void HandleCreateRoom()
+    {
+        var title = string.IsNullOrWhiteSpace(_roomTitle) ? "Без названия" : _roomTitle.Trim();
+        _isActionError = false;
+        _actionFeedback = $"Комната «{title}» готова к созданию, как только подключим API.";
+    }
+
+    private void HandleJoinRoom()
+    {
+        if (string.IsNullOrWhiteSpace(_inviteCode) || _inviteCode.Trim().Length < 8)
+        {
+            _isActionError = true;
+            _actionFeedback = "Введите 8-символьный код приглашения.";
+            return;
+        }
+
+        _isActionError = false;
+        _actionFeedback = $"Вход в комнату {_inviteCode.Trim()} заработает после подключения API.";
+    }
+
+    private void ApplyPreset(long kopecks, int count)
+    {
+        _amountCents = kopecks;
+        _participantCount = count;
+    }
+
+    private void ChangeParticipants(int delta)
+    {
+        _participantCount = Math.Clamp(_participantCount + delta, 2, 6);
+    }
+
+    private void OnAmountChanged(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString()?.Replace(',', '.');
+        if (decimal.TryParse(raw, CultureInfo.InvariantCulture, out var rubles) && rubles > 0)
+        {
+            _amountCents = (long)Math.Round(rubles * 100m, MidpointRounding.AwayFromZero);
+        }
+    }
+
+    private IEnumerable<SharePreviewItem> GetPreviewShares()
+    {
+        var baseShare = _amountCents / _participantCount;
+        var remainder = _amountCents % _participantCount;
+
+        for (int i = 0; i < _participantCount; i++)
+        {
+            var hasRem = i < remainder;
+            var name = SampleNames[i];
+            yield return new SharePreviewItem(
+                Name: name,
+                Initial: name[..1],
+                ShareCents: baseShare + (hasRem ? 1 : 0),
+                HasRemainder: hasRem);
+        }
+    }
+
+    private static string FormatKopecks(long kopecks) =>
+        $"{(kopecks / 100.0m).ToString("#,##0.00", RuCulture)} ₽";
+
+    private sealed record SharePreviewItem(string Name, string Initial, long ShareCents, bool HasRemainder);
+}
