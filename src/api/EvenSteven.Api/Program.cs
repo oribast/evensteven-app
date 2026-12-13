@@ -1,6 +1,8 @@
-
 using EvenSteven.Infrastructure.Storage.ConnectionFactory;
+using EvenSteven.Infrastructure.Storage.DbSession;
 using EvenSteven.Infrastructure.Storage.Migrations;
+using EvenSteven.Infrastructure.Storage.Repositories;
+using EvenSteven.Infrastructure.Storage.Repositories.Interfaces;
 using EvenSteven.Infrastructure.Storage.TypeHandlers;
 using FluentMigrator.Runner;
 
@@ -17,7 +19,13 @@ namespace EvenSteven.Api
             // Register type handlers for correct db work
             builder.Services.RegisterTypeHandlers();
 
+            // TODO: Replace with fabric <IDbConnectionFactory>(_ => new SqliteConnectionFactory(connectionStringFromDotEnv));
             builder.Services.AddSingleton<IDbConnectionFactory, SqliteConnectionFactory>();
+
+            builder.Services.AddScoped<IDbSession, DbSession>();
+            builder.Services.AddScoped<IRoomRepository, SqliteRoomRepository>();
+            builder.Services.AddScoped<IParticipantRepository, SqliteParticipantRepository>();
+            builder.Services.AddScoped<IExpenseRepository, SqliteExpenseRepository>();
 
             builder.Services.AddFluentMigratorCore()
                 .ConfigureRunner(rb => rb
