@@ -8,7 +8,9 @@ namespace EvenSteven.Infrastructure.Storage.TypeHandlers
         public static IServiceCollection RegisterTypeHandlers(this IServiceCollection services)
         {
             SqlMapper.AddTypeHandler(new GuidTypeHandler());
-            SqlMapper.AddTypeHandler(new DateTimeTypeHandler());
+            SqlMapper.AddTypeHandler(new DateTimeOffsetTypeHandler());
+            SqlMapper.AddTypeHandler(new BoolTypeHandler());
+            SqlMapper.AddTypeHandler(new ParticipantRoleTypeHandler());
 
             return services;
         }
