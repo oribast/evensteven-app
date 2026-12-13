@@ -1,11 +1,11 @@
 using Dapper;
-using EvenSteven.Infrastructure.Storage.ConnectionFactory;
+using EvenSteven.Infrastructure.Storage.DbSession;
 using EvenSteven.Infrastructure.Storage.Repositories.Interfaces;
 using EvenSteven.Shared.Models;
 
 namespace EvenSteven.Infrastructure.Storage.Repositories
 {
-    public class SqliteRoomRepository(IDbConnectionFactory connectionFactory) : IRoomRepository
+    public class SqliteRoomRepository(IDbSession dbSession) : IRoomRepository
     {
         public async Task<Room?> GetRoomByIdAsync(Guid roomId)
         {
@@ -15,8 +15,8 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                WHERE Id = @RoomId;
                                """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            return await connection.QueryFirstOrDefaultAsync<Room>(sql, new { RoomId = roomId });
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            return await connection.QueryFirstOrDefaultAsync<Room>(sql, new { RoomId = roomId }, dbSession.Transaction);
         }
 
         public async Task<Room?> GetRoomByInviteCodeAsync(string inviteCode)
@@ -27,8 +27,8 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                WHERE InviteCode = @InviteCode;
                                """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            return await connection.QueryFirstOrDefaultAsync<Room>(sql, new { InviteCode = inviteCode });
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            return await connection.QueryFirstOrDefaultAsync<Room>(sql, new { InviteCode = inviteCode }, dbSession.Transaction);
         }
 
         public async Task<Room?> GetRoomByEditKeyAsync(Guid editKey)
@@ -39,8 +39,8 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                WHERE EditKey = @EditKey;
                                """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            return await connection.QueryFirstOrDefaultAsync<Room>(sql, new { EditKey = editKey });
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            return await connection.QueryFirstOrDefaultAsync<Room>(sql, new { EditKey = editKey }, dbSession.Transaction);
         }
 
         public async Task<Room> CreateRoomAsync(string title)
@@ -61,8 +61,8 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                VALUES (@Id, @Title, @InviteCode, @EditKey, @PasswordHash, @Version, @CreatedAt, @EditedAt);
                                """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            await connection.ExecuteAsync(sql, room);
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            await connection.ExecuteAsync(sql, room, dbSession.Transaction);
 
             return room;
         }
@@ -76,8 +76,8 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                WHERE Id = @RoomId;
                                """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            await connection.ExecuteAsync(sql, new { RoomId = roomId, NewTitle = newTitle, EditedAt = DateTime.UtcNow });
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            await connection.ExecuteAsync(sql, new { RoomId = roomId, NewTitle = newTitle, EditedAt = DateTime.UtcNow }, dbSession.Transaction);
         }
 
         public async Task IncreaseRoomVersionAsync(Guid roomId)
@@ -89,8 +89,8 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                WHERE Id = @RoomId;
                                """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            await connection.ExecuteAsync(sql, new { RoomId = roomId, EditedAt = DateTime.UtcNow });
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            await connection.ExecuteAsync(sql, new { RoomId = roomId, EditedAt = DateTime.UtcNow }, dbSession.Transaction);
         }
     }
 }

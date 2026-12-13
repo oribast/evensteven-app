@@ -1,11 +1,11 @@
 using Dapper;
-using EvenSteven.Infrastructure.Storage.ConnectionFactory;
+using EvenSteven.Infrastructure.Storage.DbSession;
 using EvenSteven.Infrastructure.Storage.Repositories.Interfaces;
 using EvenSteven.Shared.Models;
 
 namespace EvenSteven.Infrastructure.Storage.Repositories
 {
-    public class SqliteParticipantRepository(IDbConnectionFactory connectionFactory) : IParticipantRepository
+    public class SqliteParticipantRepository(IDbSession dbSession) : IParticipantRepository
     {
         private const string BalanceCtes = """
                                            WITH Shared AS (
@@ -39,8 +39,8 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                 WHERE p.Id = @ParticipantId;
                                 """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            return await connection.QueryFirstOrDefaultAsync<Participant>(sql, new { ParticipantId = participantId });
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            return await connection.QueryFirstOrDefaultAsync<Participant>(sql, new { ParticipantId = participantId }, dbSession.Transaction);
         }
 
         public async Task<List<Participant>> GetParticipantsByRoomIdAsync(Guid roomId)
@@ -61,8 +61,8 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                 ORDER BY p.CreatedAt, p.Id;
                                 """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            return [.. await connection.QueryAsync<Participant>(sql, new { RoomId = roomId })];
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            return [.. await connection.QueryAsync<Participant>(sql, new { RoomId = roomId }, dbSession.Transaction)];
         }
 
         public async Task<Participant> CreateParticipantAsync(Guid roomId, string name)
@@ -81,8 +81,8 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                VALUES (@Id, @RoomId, @Name, @ParticipantKey, @IsDeleted, @CreatedAt);
                                """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            await connection.ExecuteAsync(sql, participant);
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            await connection.ExecuteAsync(sql, participant, dbSession.Transaction);
 
             return participant;
         }
@@ -95,8 +95,8 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                WHERE Id = @ParticipantId;
                                """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            await connection.ExecuteAsync(sql, new { ParticipantId = participantId, NewName = newName });
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            await connection.ExecuteAsync(sql, new { ParticipantId = participantId, NewName = newName }, dbSession.Transaction);
         }
 
         public async Task DeleteParticipantByIdAsync(Guid participantId)
@@ -112,15 +112,19 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                            LIMIT 1;
                                            """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            await using var transaction = await connection.BeginTransactionAsync();
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            bool ownsTransaction = dbSession.Transaction is null;
+            if (ownsTransaction)
+            {
+                await dbSession.BeginTransactionAsync(CancellationToken.None);
+            }
 
             try
             {
                 var hasHistory = await connection.ExecuteScalarAsync<int?>(
                     checkHistorySql,
                     new { ParticipantId = participantId },
-                    transaction) != null;
+                    dbSession.Transaction) != null;
 
                 string deleteSql = hasHistory
                     ? """
@@ -133,12 +137,20 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                       WHERE Id = @ParticipantId;
                       """;
 
-                await connection.ExecuteAsync(deleteSql, new { ParticipantId = participantId }, transaction);
-                await transaction.CommitAsync();
+                await connection.ExecuteAsync(deleteSql, new { ParticipantId = participantId }, dbSession.Transaction);
+
+                if (ownsTransaction)
+                {
+                    await dbSession.CommitAsync(CancellationToken.None);
+                }
             }
             catch
             {
-                await transaction.RollbackAsync();
+                if (ownsTransaction)
+                {
+                    await dbSession.RollbackAsync(CancellationToken.None);
+                }
+
                 throw;
             }
         }

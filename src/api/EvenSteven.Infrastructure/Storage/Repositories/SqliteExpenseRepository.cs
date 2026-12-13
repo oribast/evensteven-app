@@ -1,11 +1,11 @@
 using Dapper;
-using EvenSteven.Infrastructure.Storage.ConnectionFactory;
+using EvenSteven.Infrastructure.Storage.DbSession;
 using EvenSteven.Infrastructure.Storage.Repositories.Interfaces;
 using EvenSteven.Shared.Models;
 
 namespace EvenSteven.Infrastructure.Storage.Repositories
 {
-    public class SqliteExpenseRepository(IDbConnectionFactory connectionFactory) : IExpenseRepository
+    public class SqliteExpenseRepository(IDbSession dbSession) : IExpenseRepository
     {
         public async Task<Expense?> GetExpenseByIdAsync(Guid expenseId)
         {
@@ -21,14 +21,14 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                       WHERE ExpenseId = @ExpenseId;
                                       """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            var expense = await connection.QueryFirstOrDefaultAsync<Expense>(expenseSql, new { ExpenseId = expenseId });
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            var expense = await connection.QueryFirstOrDefaultAsync<Expense>(expenseSql, new { ExpenseId = expenseId }, dbSession.Transaction);
             if (expense is null)
             {
                 return null;
             }
 
-            var entries = (await connection.QueryAsync<ExpenseEntry>(entriesSql, new { ExpenseId = expenseId })).ToList();
+            var entries = (await connection.QueryAsync<ExpenseEntry>(entriesSql, new { ExpenseId = expenseId }, dbSession.Transaction)).ToList();
             return expense with { Entries = entries };
         }
 
@@ -48,14 +48,14 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                       WHERE e.RoomId = @RoomId;
                                       """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            var expenses = (await connection.QueryAsync<Expense>(expensesSql, new { RoomId = roomId })).ToList();
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            var expenses = (await connection.QueryAsync<Expense>(expensesSql, new { RoomId = roomId }, dbSession.Transaction)).ToList();
             if (expenses.Count == 0)
             {
                 return expenses;
             }
 
-            var entriesByExpense = (await connection.QueryAsync<ExpenseEntry>(entriesSql, new { RoomId = roomId }))
+            var entriesByExpense = (await connection.QueryAsync<ExpenseEntry>(entriesSql, new { RoomId = roomId }, dbSession.Transaction))
                 .GroupBy(e => e.ExpenseId)
                 .ToDictionary(g => g.Key, g => g.ToList());
 
@@ -86,8 +86,8 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                VALUES (@Id, @RoomId, @PayerId, @Amount, @Note, @IsReverted, @RevertedBy, @RevertedAt, @CreatedAt);
                                """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            await connection.ExecuteAsync(sql, expense);
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            await connection.ExecuteAsync(sql, expense, dbSession.Transaction);
 
             return expense;
         }
@@ -102,13 +102,13 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                WHERE Id = @ExpenseId AND IsReverted = 0;
                                """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
             await connection.ExecuteAsync(sql, new
             {
                 ExpenseId = expenseId,
                 RevertedBy = revertedBy,
                 RevertedAt = DateTime.UtcNow
-            });
+            }, dbSession.Transaction);
         }
 
         public async Task CreateExpenseEntriesAsync(Guid expenseId, Dictionary<Guid, long> shares)
@@ -126,17 +126,28 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                 Share = s.Value
             });
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            await using var transaction = await connection.BeginTransactionAsync();
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            bool ownsTransaction = dbSession.Transaction is null;
+            if (ownsTransaction)
+            {
+                await dbSession.BeginTransactionAsync(CancellationToken.None);
+            }
 
             try
             {
-                await connection.ExecuteAsync(sql, parameters, transaction);
-                await transaction.CommitAsync();
+                await connection.ExecuteAsync(sql, parameters, dbSession.Transaction);
+                if (ownsTransaction)
+                {
+                    await dbSession.CommitAsync(CancellationToken.None);
+                }
             }
             catch
             {
-                await transaction.RollbackAsync();
+                if (ownsTransaction)
+                {
+                    await dbSession.RollbackAsync(CancellationToken.None);
+                }
+
                 throw;
             }
         }
@@ -149,8 +160,8 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                WHERE Id = @ExpenseEntryId;
                                """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            return await connection.QueryFirstOrDefaultAsync<ExpenseEntry>(sql, new { ExpenseEntryId = expenseEntryId });
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            return await connection.QueryFirstOrDefaultAsync<ExpenseEntry>(sql, new { ExpenseEntryId = expenseEntryId }, dbSession.Transaction);
         }
 
         public async Task<List<ExpenseEntry>> GetAllExpenseEntriesByExpenseIdAsync(Guid expenseId)
@@ -161,8 +172,8 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                WHERE ExpenseId = @ExpenseId;
                                """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            return [.. await connection.QueryAsync<ExpenseEntry>(sql, new { ExpenseId = expenseId })];
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            return [.. await connection.QueryAsync<ExpenseEntry>(sql, new { ExpenseId = expenseId }, dbSession.Transaction)];
         }
 
         public async Task<List<ExpenseEntry>> GetAllExpenseEntriesByParticipantIdAsync(Guid participantId)
@@ -173,8 +184,8 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                WHERE ParticipantId = @ParticipantId;
                                """;
 
-            await using var connection = await connectionFactory.CreateOpenedConnectionAsync(CancellationToken.None);
-            return [.. await connection.QueryAsync<ExpenseEntry>(sql, new { ParticipantId = participantId })];
+            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            return [.. await connection.QueryAsync<ExpenseEntry>(sql, new { ParticipantId = participantId }, dbSession.Transaction)];
         }
     }
 }

@@ -1,4 +1,5 @@
 using EvenSteven.Infrastructure.Storage.ConnectionFactory;
+using EvenSteven.Infrastructure.Storage.DbSession;
 using EvenSteven.Infrastructure.Storage.Repositories;
 using EvenSteven.Infrastructure.Storage.Repositories.Interfaces;
 
@@ -8,6 +9,7 @@ namespace EvenSteven.RepositoryTests
     {
         public TestDatabase Database { get; }
         public IDbConnectionFactory ConnectionFactory { get; }
+        public DbSession DbSession { get; }
         public IRoomRepository RoomRepository { get; }
         public IParticipantRepository ParticipantRepository { get; }
         public IExpenseRepository ExpenseRepository { get; }
@@ -17,17 +19,20 @@ namespace EvenSteven.RepositoryTests
             Database = TestDatabase.Create();
 
             var connectionFactory = new SqliteConnectionFactory(Database.ConnectionString);
+            var dbSession = new DbSession(connectionFactory);
 
             ConnectionFactory = connectionFactory;
-            RoomRepository = new SqliteRoomRepository(connectionFactory);
-            ParticipantRepository = new SqliteParticipantRepository(connectionFactory);
-            ExpenseRepository = new SqliteExpenseRepository(connectionFactory);
+            DbSession = dbSession;
+            RoomRepository = new SqliteRoomRepository(dbSession);
+            ParticipantRepository = new SqliteParticipantRepository(dbSession);
+            ExpenseRepository = new SqliteExpenseRepository(dbSession);
         }
 
-        public ValueTask DisposeAsync()
+        public async ValueTask DisposeAsync()
         {
             GC.SuppressFinalize(this);
-            return Database.DisposeAsync();
+            await DbSession.DisposeAsync();
+            await Database.DisposeAsync();
         }
     }
 }
