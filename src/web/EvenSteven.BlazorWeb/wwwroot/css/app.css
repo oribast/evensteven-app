@@ -67,39 +67,71 @@ a, .btn-link {
         content: "An error has occurred."
     }
 
-.loading-progress {
-    position: absolute;
-    display: block;
-    width: 8rem;
-    height: 8rem;
-    inset: 20vh 0 auto 0;
-    margin: 0 auto 0 auto;
+.es-splash {
+    --splash-bg: #f6f5f0;
+    --splash-ink: #111114;
+    --splash-muted: #5c5c66;
+    --splash-track: rgba(17, 17, 20, 0.12);
+    --splash-fill: #4b6b00;
+
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    background: var(--splash-bg);
+    color: var(--splash-ink);
+    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
-    .loading-progress circle {
-        fill: none;
-        stroke: #e0e0e0;
-        stroke-width: 0.6rem;
-        transform-origin: 50% 50%;
-        transform: rotate(-90deg);
-    }
-
-        .loading-progress circle:last-child {
-            stroke: #1b6ec2;
-            stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
-            transition: stroke-dasharray 0.05s ease-in-out;
-        }
-
-.loading-progress-text {
-    position: absolute;
-    text-align: center;
-    font-weight: bold;
-    inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
+[data-theme="dark"] .es-splash {
+    --splash-bg: #09090b;
+    --splash-ink: #f4f4f0;
+    --splash-muted: #9a9aa6;
+    --splash-track: rgba(255, 255, 255, 0.1);
+    --splash-fill: #c8ff00;
 }
 
-    .loading-progress-text:after {
-        content: var(--blazor-load-percentage-text, "Loading");
-    }
+.es-splash-inner {
+    width: min(320px, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.es-splash-brand {
+    font-weight: 700;
+    font-size: 0.95rem;
+    letter-spacing: 0.12em;
+}
+
+.es-splash-track {
+    width: 100%;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--splash-track);
+    overflow: hidden;
+}
+
+.es-splash-fill {
+    height: 100%;
+    width: var(--blazor-load-percentage, 0%);
+    background: var(--splash-fill);
+    transition: width 0.08s ease-out;
+}
+
+.es-splash-meta {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    color: var(--splash-muted);
+}
+
+.es-splash-pct::after {
+    content: var(--blazor-load-percentage-text, "0%");
+}
 
 code {
     color: #c02d76;
