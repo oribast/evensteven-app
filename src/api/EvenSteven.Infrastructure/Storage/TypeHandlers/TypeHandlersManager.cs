@@ -9,6 +9,7 @@ namespace EvenSteven.Infrastructure.Storage.TypeHandlers
         {
             SqlMapper.AddTypeHandler(new GuidTypeHandler());
             SqlMapper.AddTypeHandler(new DateTimeTypeHandler());
+            SqlMapper.AddTypeHandler(new BoolTypeHandler());
 
             return services;
         }

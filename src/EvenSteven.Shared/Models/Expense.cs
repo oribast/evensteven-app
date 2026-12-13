@@ -10,5 +10,8 @@
         Guid? RevertedBy,
         DateTime? RevertedAt,
         DateTime CreatedAt
-    );
+    )
+    {
+        public List<ExpenseEntry> Entries { get; init; } = [];
+    }
 }
