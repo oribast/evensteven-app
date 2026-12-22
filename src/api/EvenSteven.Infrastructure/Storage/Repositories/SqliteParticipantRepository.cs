@@ -186,7 +186,7 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                            FROM Expenses
                                            WHERE PayerId = @ParticipantId
                                               OR CreatedById = @ParticipantId
-                                              OR RevertedBy = @ParticipantId
+                                              OR RevertedById = @ParticipantId
                                            UNION ALL
                                            SELECT 1
                                            FROM ExpenseEntries

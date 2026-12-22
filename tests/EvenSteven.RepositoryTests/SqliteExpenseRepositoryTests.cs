@@ -85,7 +85,7 @@ namespace EvenSteven.RepositoryTests
 
             Assert.NotNull(reverted);
             Assert.True(reverted.IsReverted);
-            Assert.Equal(_bob.Id, reverted.RevertedBy);
+            Assert.Equal(_bob.Id, reverted.RevertedById);
             Assert.NotNull(reverted.RevertedAt);
             Assert.Equal(TimeSpan.Zero, reverted.RevertedAt.Value.Offset);
         }

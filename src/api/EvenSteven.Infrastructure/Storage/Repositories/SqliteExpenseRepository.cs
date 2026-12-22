@@ -7,7 +7,7 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
 {
     public class SqliteExpenseRepository(IDbSession dbSession) : IExpenseRepository
     {
-        private const string ExpenseColumns = "Id, RoomId, PayerId, CreatedById, Amount, Note, IsReverted, RevertedBy, RevertedAt, CreatedAt";
+        private const string ExpenseColumns = "Id, RoomId, PayerId, CreatedById, Amount, Note, IsReverted, RevertedById, RevertedAt, CreatedAt";
 
         public async Task<Expense?> GetExpenseByIdAsync(Guid expenseId, CancellationToken cancellationToken = default)
         {
@@ -81,13 +81,13 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                 Amount: amount,
                 Note: note,
                 IsReverted: false,
-                RevertedBy: null,
+                RevertedById: null,
                 RevertedAt: null,
                 CreatedAt: DateTimeOffset.UtcNow);
 
             const string sql = """
-                               INSERT INTO Expenses (Id, RoomId, PayerId, CreatedById, Amount, Note, IsReverted, RevertedBy, RevertedAt, CreatedAt)
-                               VALUES (@Id, @RoomId, @PayerId, @CreatedById, @Amount, @Note, @IsReverted, @RevertedBy, @RevertedAt, @CreatedAt);
+                               INSERT INTO Expenses (Id, RoomId, PayerId, CreatedById, Amount, Note, IsReverted, RevertedById, RevertedAt, CreatedAt)
+                               VALUES (@Id, @RoomId, @PayerId, @CreatedById, @Amount, @Note, @IsReverted, @RevertedById, @RevertedAt, @CreatedAt);
                                """;
 
             var connection = await dbSession.GetConnectionAsync(cancellationToken);
@@ -98,12 +98,12 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
             return expense;
         }
 
-        public async Task RevertExpenseByIdAsync(Guid expenseId, Guid revertedBy, CancellationToken cancellationToken = default)
+        public async Task RevertExpenseByIdAsync(Guid expenseId, Guid revertedById, CancellationToken cancellationToken = default)
         {
             const string sql = """
                                UPDATE Expenses
                                SET IsReverted = 1,
-                                   RevertedBy = @RevertedBy,
+                                   RevertedById = @RevertedById,
                                    RevertedAt = @RevertedAt
                                WHERE Id = @ExpenseId AND IsReverted = 0;
                                """;
@@ -113,7 +113,7 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
             var command = new CommandDefinition(sql, new
             {
                 ExpenseId = expenseId,
-                RevertedBy = revertedBy,
+                RevertedById = revertedById,
                 RevertedAt = DateTimeOffset.UtcNow
             }, dbSession.Transaction, cancellationToken: cancellationToken);
             await connection.ExecuteAsync(command);
