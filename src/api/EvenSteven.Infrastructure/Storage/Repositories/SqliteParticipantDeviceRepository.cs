@@ -17,8 +17,8 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                 RoomId: roomId,
                 CreatedAt: DateTimeOffset.UtcNow);
 
-            const string sql = """
-                               INSERT INTO ParticipantDevices (ParticipantId, DeviceTokenHash, RoomId, CreatedAt)
+            const string sql = $"""
+                               INSERT INTO ParticipantDevices ({DeviceColumns})
                                VALUES (@ParticipantId, @DeviceTokenHash, @RoomId, @CreatedAt);
                                """;
 
