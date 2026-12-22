@@ -84,7 +84,7 @@ namespace EvenSteven.RepositoryTests
         private static ServiceProvider CreateServices(string connectionString)
         {
             return new ServiceCollection()
-                .RegisterTypeHandlers()
+                .RegisterSqliteTypeHandlers()
                 .AddFluentMigratorCore()
                 .ConfigureRunner(rb => rb
                     .AddSQLite()

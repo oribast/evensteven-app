@@ -4,14 +4,14 @@ namespace EvenSteven.Infrastructure.Storage.Repositories.Interfaces
 {
     public interface IParticipantRepository
     {
-        Task<Participant?> GetParticipantByIdAsync(Guid participantId);
-        Task<List<Participant>> GetParticipantsByRoomIdAsync(Guid roomId);
-        Task<Participant?> GetParticipantByRoomAndDeviceHashAsync(Guid roomId, string deviceTokenHash);
-        Task<Participant> CreateParticipantAsync(Guid roomId, string name, ParticipantRole role = ParticipantRole.Member);
-        Task UpdateParticipantNameAsync(Guid participantId, string newName);
-        Task SetPairCodeAsync(Guid participantId, string pairCode, DateTimeOffset expiresAt);
-        Task<Participant?> ValidatePairCodeAsync(Guid roomId, Guid participantId, string pairCode, DateTimeOffset nowUtc);
-        Task ClearPairCodeAsync(Guid participantId);
-        Task DeleteParticipantByIdAsync(Guid participantId);
+        Task<Participant?> GetParticipantByIdAsync(Guid participantId, CancellationToken cancellationToken = default);
+        Task<List<Participant>> GetParticipantsByRoomIdAsync(Guid roomId, CancellationToken cancellationToken = default);
+        Task<Participant?> GetParticipantByRoomAndDeviceHashAsync(Guid roomId, string deviceTokenHash, CancellationToken cancellationToken = default);
+        Task<Participant> CreateParticipantAsync(Guid roomId, string name, ParticipantRole role = ParticipantRole.Member, CancellationToken cancellationToken = default);
+        Task UpdateParticipantNameAsync(Guid participantId, string newName, CancellationToken cancellationToken = default);
+        Task SetPairCodeAsync(Guid participantId, string pairCode, DateTimeOffset expiresAt, CancellationToken cancellationToken = default);
+        Task<Participant?> ValidatePairCodeAsync(Guid roomId, Guid participantId, string pairCode, DateTimeOffset nowUtc, CancellationToken cancellationToken = default);
+        Task ClearPairCodeAsync(Guid participantId, CancellationToken cancellationToken = default);
+        Task DeleteParticipantByIdAsync(Guid participantId, CancellationToken cancellationToken = default);
     }
 }

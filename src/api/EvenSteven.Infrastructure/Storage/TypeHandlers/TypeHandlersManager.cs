@@ -5,7 +5,7 @@ namespace EvenSteven.Infrastructure.Storage.TypeHandlers
 {
     public static class TypeHandlersManager
     {
-        public static IServiceCollection RegisterTypeHandlers(this IServiceCollection services)
+        public static IServiceCollection RegisterSqliteTypeHandlers(this IServiceCollection services)
         {
             SqlMapper.AddTypeHandler(new GuidTypeHandler());
             SqlMapper.AddTypeHandler(new DateTimeOffsetTypeHandler());

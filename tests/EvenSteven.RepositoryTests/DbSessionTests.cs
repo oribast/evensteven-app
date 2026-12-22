@@ -43,14 +43,14 @@ namespace EvenSteven.RepositoryTests
                 await session.BeginTransactionAsync(CancellationToken.None);
                 Assert.NotNull(session.Transaction);
 
-                var room = await roomRepo.CreateRoomAsync("Atomic Room");
-                var alice = await participantRepo.CreateParticipantAsync(room.Id, "Alice", Shared.Models.ParticipantRole.Admin);
-                var bob = await participantRepo.CreateParticipantAsync(room.Id, "Bob");
-                await deviceRepo.AddAsync(alice.Id, new string('a', 64), room.Id);
-                var expense = await expenseRepo.CreateExpenseAsync(room.Id, alice.Id, alice.Id, 1000, "Dinner");
+                var room = await roomRepo.CreateRoomAsync("Atomic Room", cancellationToken: TestContext.Current.CancellationToken);
+                var alice = await participantRepo.CreateParticipantAsync(room.Id, "Alice", Shared.Models.ParticipantRole.Admin, TestContext.Current.CancellationToken);
+                var bob = await participantRepo.CreateParticipantAsync(room.Id, "Bob", cancellationToken: TestContext.Current.CancellationToken);
+                await deviceRepo.AddAsync(alice.Id, new string('a', 64), room.Id, TestContext.Current.CancellationToken);
+                var expense = await expenseRepo.CreateExpenseAsync(room.Id, alice.Id, alice.Id, 1000, "Dinner", TestContext.Current.CancellationToken);
                 var shares = BasicAmountSplitter.SplitAmount([alice.Id, bob.Id], expense.Amount);
-                await expenseRepo.CreateExpenseEntriesAsync(expense.Id, shares);
-                await roomRepo.IncreaseRoomVersionAsync(room.Id);
+                await expenseRepo.CreateExpenseEntriesAsync(expense.Id, shares, TestContext.Current.CancellationToken);
+                await roomRepo.IncreaseRoomVersionAsync(room.Id, TestContext.Current.CancellationToken);
 
                 await session.CommitAsync(CancellationToken.None);
                 Assert.Null(session.Transaction);
@@ -60,8 +60,8 @@ namespace EvenSteven.RepositoryTests
             }
 
             await using var verifySession = new DbSession(fixture.ConnectionFactory);
-            var verifyRoom = await new SqliteRoomRepository(verifySession).GetRoomByIdAsync(roomId);
-            var verifyExpense = await new SqliteExpenseRepository(verifySession).GetExpenseByIdAsync(expenseId);
+            var verifyRoom = await new SqliteRoomRepository(verifySession).GetRoomByIdAsync(roomId, TestContext.Current.CancellationToken);
+            var verifyExpense = await new SqliteExpenseRepository(verifySession).GetExpenseByIdAsync(expenseId, TestContext.Current.CancellationToken);
 
             Assert.NotNull(verifyRoom);
             Assert.Equal(2, verifyRoom.Version);
@@ -81,8 +81,8 @@ namespace EvenSteven.RepositoryTests
 
                 await session.BeginTransactionAsync(CancellationToken.None);
 
-                var room = await roomRepo.CreateRoomAsync("Rolled Back Room");
-                await participantRepo.CreateParticipantAsync(room.Id, "Alice");
+                var room = await roomRepo.CreateRoomAsync("Rolled Back Room", cancellationToken: TestContext.Current.CancellationToken);
+                await participantRepo.CreateParticipantAsync(room.Id, "Alice", cancellationToken: TestContext.Current.CancellationToken);
                 roomId = room.Id;
 
                 await session.RollbackAsync(CancellationToken.None);
@@ -90,7 +90,7 @@ namespace EvenSteven.RepositoryTests
             }
 
             await using var verifySession = new DbSession(fixture.ConnectionFactory);
-            var fetched = await new SqliteRoomRepository(verifySession).GetRoomByIdAsync(roomId);
+            var fetched = await new SqliteRoomRepository(verifySession).GetRoomByIdAsync(roomId, TestContext.Current.CancellationToken);
 
             Assert.Null(fetched);
         }
@@ -105,12 +105,12 @@ namespace EvenSteven.RepositoryTests
                 var roomRepo = new SqliteRoomRepository(session);
 
                 await session.BeginTransactionAsync(CancellationToken.None);
-                var room = await roomRepo.CreateRoomAsync("Uncommitted Room");
+                var room = await roomRepo.CreateRoomAsync("Uncommitted Room", cancellationToken: TestContext.Current.CancellationToken);
                 roomId = room.Id;
             }
 
             await using var verifySession = new DbSession(fixture.ConnectionFactory);
-            var fetched = await new SqliteRoomRepository(verifySession).GetRoomByIdAsync(roomId);
+            var fetched = await new SqliteRoomRepository(verifySession).GetRoomByIdAsync(roomId, TestContext.Current.CancellationToken);
 
             Assert.Null(fetched);
         }

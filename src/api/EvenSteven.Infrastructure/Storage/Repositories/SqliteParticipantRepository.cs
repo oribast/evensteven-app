@@ -41,7 +41,7 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                                           LEFT JOIN Paid ON Paid.PayerId = p.Id
                                                           """;
 
-        public async Task<Participant?> GetParticipantByIdAsync(Guid participantId)
+        public async Task<Participant?> GetParticipantByIdAsync(Guid participantId, CancellationToken cancellationToken = default)
         {
             const string sql = $"""
                                 {BalanceCtes}
@@ -50,11 +50,13 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                 WHERE p.Id = @ParticipantId;
                                 """;
 
-            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
-            return await connection.QueryFirstOrDefaultAsync<Participant>(sql, new { ParticipantId = participantId }, dbSession.Transaction);
+            var connection = await dbSession.GetConnectionAsync(cancellationToken);
+
+            var command = new CommandDefinition(sql, new { ParticipantId = participantId }, dbSession.Transaction, cancellationToken: cancellationToken);
+            return await connection.QueryFirstOrDefaultAsync<Participant>(command);
         }
 
-        public async Task<List<Participant>> GetParticipantsByRoomIdAsync(Guid roomId)
+        public async Task<List<Participant>> GetParticipantsByRoomIdAsync(Guid roomId, CancellationToken cancellationToken = default)
         {
             const string sql = $"""
                                 {BalanceCtes}
@@ -64,11 +66,13 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                 ORDER BY p.CreatedAt, p.Id;
                                 """;
 
-            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
-            return [.. await connection.QueryAsync<Participant>(sql, new { RoomId = roomId }, dbSession.Transaction)];
+            var connection = await dbSession.GetConnectionAsync(cancellationToken);
+
+            var command = new CommandDefinition(sql, new { RoomId = roomId }, dbSession.Transaction, cancellationToken: cancellationToken);
+            return [.. await connection.QueryAsync<Participant>(command)];
         }
 
-        public async Task<Participant?> GetParticipantByRoomAndDeviceHashAsync(Guid roomId, string deviceTokenHash)
+        public async Task<Participant?> GetParticipantByRoomAndDeviceHashAsync(Guid roomId, string deviceTokenHash, CancellationToken cancellationToken = default)
         {
             const string sql = $"""
                                 {BalanceCtes}
@@ -80,14 +84,13 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                   AND p.IsDeleted = 0;
                                 """;
 
-            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
-            return await connection.QueryFirstOrDefaultAsync<Participant>(
-                sql,
-                new { RoomId = roomId, DeviceTokenHash = deviceTokenHash },
-                dbSession.Transaction);
+            var connection = await dbSession.GetConnectionAsync(cancellationToken);
+
+            var command = new CommandDefinition(sql, new { RoomId = roomId, DeviceTokenHash = deviceTokenHash }, dbSession.Transaction, cancellationToken: cancellationToken);
+            return await connection.QueryFirstOrDefaultAsync<Participant>(command);
         }
 
-        public async Task<Participant> CreateParticipantAsync(Guid roomId, string name, ParticipantRole role = ParticipantRole.Member)
+        public async Task<Participant> CreateParticipantAsync(Guid roomId, string name, ParticipantRole role = ParticipantRole.Member, CancellationToken cancellationToken = default)
         {
             var participant = new Participant(
                 Id: Guid.CreateVersion7(),
@@ -104,13 +107,15 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                VALUES (@Id, @RoomId, @Name, @Role, @PairCode, @PairCodeExpiresAt, @IsDeleted, @CreatedAt);
                                """;
 
-            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
-            await connection.ExecuteAsync(sql, participant, dbSession.Transaction);
+            var connection = await dbSession.GetConnectionAsync(cancellationToken);
+
+            var command = new CommandDefinition(sql, participant, dbSession.Transaction, cancellationToken: cancellationToken);
+            await connection.ExecuteAsync(command);
 
             return participant;
         }
 
-        public async Task UpdateParticipantNameAsync(Guid participantId, string newName)
+        public async Task UpdateParticipantNameAsync(Guid participantId, string newName, CancellationToken cancellationToken = default)
         {
             const string sql = """
                                UPDATE Participants
@@ -118,11 +123,13 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                WHERE Id = @ParticipantId;
                                """;
 
-            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
-            await connection.ExecuteAsync(sql, new { ParticipantId = participantId, NewName = newName }, dbSession.Transaction);
+            var connection = await dbSession.GetConnectionAsync(cancellationToken);
+
+            var command = new CommandDefinition(sql, new { ParticipantId = participantId, NewName = newName }, dbSession.Transaction, cancellationToken: cancellationToken);
+            await connection.ExecuteAsync(command);
         }
 
-        public async Task SetPairCodeAsync(Guid participantId, string pairCode, DateTimeOffset expiresAt)
+        public async Task SetPairCodeAsync(Guid participantId, string pairCode, DateTimeOffset expiresAt, CancellationToken cancellationToken = default)
         {
             const string sql = """
                                UPDATE Participants
@@ -131,14 +138,13 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                WHERE Id = @ParticipantId;
                                """;
 
-            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
-            await connection.ExecuteAsync(
-                sql,
-                new { ParticipantId = participantId, PairCode = pairCode, ExpiresAt = expiresAt.ToUniversalTime() },
-                dbSession.Transaction);
+            var connection = await dbSession.GetConnectionAsync(cancellationToken);
+
+            var command = new CommandDefinition(sql, new { ParticipantId = participantId, PairCode = pairCode, ExpiresAt = expiresAt.ToUniversalTime() }, dbSession.Transaction, cancellationToken: cancellationToken);
+            await connection.ExecuteAsync(command);
         }
 
-        public async Task<Participant?> ValidatePairCodeAsync(Guid roomId, Guid participantId, string pairCode, DateTimeOffset nowUtc)
+        public async Task<Participant?> ValidatePairCodeAsync(Guid roomId, Guid participantId, string pairCode, DateTimeOffset nowUtc, CancellationToken cancellationToken = default)
         {
             const string sql = $"""
                                 {BalanceCtes}
@@ -152,14 +158,13 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                   AND p.IsDeleted = 0;
                                 """;
 
-            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
-            return await connection.QueryFirstOrDefaultAsync<Participant>(
-                sql,
-                new { RoomId = roomId, ParticipantId = participantId, PairCode = pairCode, NowUtc = nowUtc.ToUniversalTime() },
-                dbSession.Transaction);
+            var connection = await dbSession.GetConnectionAsync(cancellationToken);
+
+            var command = new CommandDefinition(sql, new { RoomId = roomId, ParticipantId = participantId, PairCode = pairCode, NowUtc = nowUtc.ToUniversalTime() }, dbSession.Transaction, cancellationToken: cancellationToken);
+            return await connection.QueryFirstOrDefaultAsync<Participant>(command);
         }
 
-        public async Task ClearPairCodeAsync(Guid participantId)
+        public async Task ClearPairCodeAsync(Guid participantId, CancellationToken cancellationToken = default)
         {
             const string sql = """
                                UPDATE Participants
@@ -168,11 +173,13 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                WHERE Id = @ParticipantId;
                                """;
 
-            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
-            await connection.ExecuteAsync(sql, new { ParticipantId = participantId }, dbSession.Transaction);
+            var connection = await dbSession.GetConnectionAsync(cancellationToken);
+
+            var command = new CommandDefinition(sql, new { ParticipantId = participantId }, dbSession.Transaction, cancellationToken: cancellationToken);
+            await connection.ExecuteAsync(command);
         }
 
-        public async Task DeleteParticipantByIdAsync(Guid participantId)
+        public async Task DeleteParticipantByIdAsync(Guid participantId, CancellationToken cancellationToken = default)
         {
             const string checkHistorySql = """
                                            SELECT 1
@@ -187,11 +194,11 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                            LIMIT 1;
                                            """;
 
-            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
+            var connection = await dbSession.GetConnectionAsync(cancellationToken);
             bool ownsTransaction = dbSession.Transaction is null;
             if (ownsTransaction)
             {
-                await dbSession.BeginTransactionAsync(CancellationToken.None);
+                await dbSession.BeginTransactionAsync(cancellationToken);
             }
 
             try
@@ -212,18 +219,19 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                       WHERE Id = @ParticipantId;
                       """;
 
-                await connection.ExecuteAsync(deleteSql, new { ParticipantId = participantId }, dbSession.Transaction);
+                var command = new CommandDefinition(deleteSql, new { ParticipantId = participantId }, dbSession.Transaction, cancellationToken: cancellationToken);
+                await connection.ExecuteAsync(command);
 
                 if (ownsTransaction)
                 {
-                    await dbSession.CommitAsync(CancellationToken.None);
+                    await dbSession.CommitAsync(cancellationToken);
                 }
             }
             catch
             {
                 if (ownsTransaction)
                 {
-                    await dbSession.RollbackAsync(CancellationToken.None);
+                    await dbSession.RollbackAsync(cancellationToken);
                 }
 
                 throw;
