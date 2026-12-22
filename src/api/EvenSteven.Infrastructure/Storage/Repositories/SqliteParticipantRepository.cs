@@ -90,6 +90,25 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
             return await connection.QueryFirstOrDefaultAsync<Participant>(command);
         }
 
+        public async Task<Participant?> GetParticipantByPairCodeAsync(Guid roomId, string pairCode, DateTimeOffset nowUtc, CancellationToken cancellationToken = default)
+        {
+            const string sql = $"""
+                                {BalanceCtes}
+                                SELECT {ParticipantSelectColumns}
+                                {ParticipantFromWithBalance}
+                                WHERE p.RoomId = @RoomId
+                                  AND p.PairCode = @PairCode
+                                  AND p.PairCodeExpiresAt IS NOT NULL
+                                  AND p.PairCodeExpiresAt > @NowUtc
+                                  AND p.IsDeleted = 0;
+                                """;
+
+            var connection = await dbSession.GetConnectionAsync(cancellationToken);
+
+            var command = new CommandDefinition(sql, new { RoomId = roomId, PairCode = pairCode, NowUtc = nowUtc.ToUniversalTime() }, dbSession.Transaction, cancellationToken: cancellationToken);
+            return await connection.QueryFirstOrDefaultAsync<Participant>(command);
+        }
+
         public async Task<Participant> CreateParticipantAsync(Guid roomId, string name, ParticipantRole role = ParticipantRole.Member, CancellationToken cancellationToken = default)
         {
             var participant = new Participant(
@@ -142,26 +161,6 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
 
             var command = new CommandDefinition(sql, new { ParticipantId = participantId, PairCode = pairCode, ExpiresAt = expiresAt.ToUniversalTime() }, dbSession.Transaction, cancellationToken: cancellationToken);
             await connection.ExecuteAsync(command);
-        }
-
-        public async Task<Participant?> ValidatePairCodeAsync(Guid roomId, Guid participantId, string pairCode, DateTimeOffset nowUtc, CancellationToken cancellationToken = default)
-        {
-            const string sql = $"""
-                                {BalanceCtes}
-                                SELECT {ParticipantSelectColumns}
-                                {ParticipantFromWithBalance}
-                                WHERE p.RoomId = @RoomId
-                                  AND p.Id = @ParticipantId
-                                  AND p.PairCode = @PairCode
-                                  AND p.PairCodeExpiresAt IS NOT NULL
-                                  AND p.PairCodeExpiresAt > @NowUtc
-                                  AND p.IsDeleted = 0;
-                                """;
-
-            var connection = await dbSession.GetConnectionAsync(cancellationToken);
-
-            var command = new CommandDefinition(sql, new { RoomId = roomId, ParticipantId = participantId, PairCode = pairCode, NowUtc = nowUtc.ToUniversalTime() }, dbSession.Transaction, cancellationToken: cancellationToken);
-            return await connection.QueryFirstOrDefaultAsync<Participant>(command);
         }
 
         public async Task ClearPairCodeAsync(Guid participantId, CancellationToken cancellationToken = default)

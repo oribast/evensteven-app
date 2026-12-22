@@ -119,22 +119,20 @@ namespace EvenSteven.RepositoryTests
 
             await fixture.ParticipantRepository.SetPairCodeAsync(_alice.Id, "123456", expiresAt, TestContext.Current.CancellationToken);
 
-            var valid = await fixture.ParticipantRepository.ValidatePairCodeAsync(_room.Id, _alice.Id, "123456", now, TestContext.Current.CancellationToken);
+            var valid = await fixture.ParticipantRepository.GetParticipantByPairCodeAsync(_room.Id, "123456", now, TestContext.Current.CancellationToken);
             Assert.NotNull(valid);
+            Assert.Equal(_alice.Id, valid.Id);
             Assert.Equal("123456", valid.PairCode);
             Assert.Equal(expiresAt, valid.PairCodeExpiresAt);
             Assert.Equal(TimeSpan.Zero, valid.PairCodeExpiresAt!.Value.Offset);
 
-            var wrongCode = await fixture.ParticipantRepository.ValidatePairCodeAsync(_room.Id, _alice.Id, "654321", now, TestContext.Current.CancellationToken);
+            var wrongCode = await fixture.ParticipantRepository.GetParticipantByPairCodeAsync(_room.Id, "654321", now, TestContext.Current.CancellationToken);
             Assert.Null(wrongCode);
 
-            var wrongParticipant = await fixture.ParticipantRepository.ValidatePairCodeAsync(_room.Id, _bob.Id, "123456", now, TestContext.Current.CancellationToken);
-            Assert.Null(wrongParticipant);
-
-            var wrongRoom = await fixture.ParticipantRepository.ValidatePairCodeAsync(Guid.NewGuid(), _alice.Id, "123456", now, TestContext.Current.CancellationToken);
+            var wrongRoom = await fixture.ParticipantRepository.GetParticipantByPairCodeAsync(Guid.NewGuid(), "123456", now, TestContext.Current.CancellationToken);
             Assert.Null(wrongRoom);
 
-            var expired = await fixture.ParticipantRepository.ValidatePairCodeAsync(_room.Id, _alice.Id, "123456", expiresAt.AddSeconds(1), TestContext.Current.CancellationToken);
+            var expired = await fixture.ParticipantRepository.GetParticipantByPairCodeAsync(_room.Id, "123456", expiresAt.AddSeconds(1), TestContext.Current.CancellationToken);
             Assert.Null(expired);
 
             await fixture.ParticipantRepository.ClearPairCodeAsync(_alice.Id, TestContext.Current.CancellationToken);
