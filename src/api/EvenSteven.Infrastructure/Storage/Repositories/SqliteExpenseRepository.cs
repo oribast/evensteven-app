@@ -17,12 +17,6 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                        WHERE Id = @ExpenseId;
                                        """;
 
-            const string entriesSql = """
-                                      SELECT Id, ExpenseId, ParticipantId, Share
-                                      FROM ExpenseEntries
-                                      WHERE ExpenseId = @ExpenseId;
-                                      """;
-
             var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
             var expense = await connection.QueryFirstOrDefaultAsync<Expense>(expenseSql, new { ExpenseId = expenseId }, dbSession.Transaction);
             if (expense is null)
@@ -30,7 +24,7 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                 return null;
             }
 
-            var entries = (await connection.QueryAsync<ExpenseEntry>(entriesSql, new { ExpenseId = expenseId }, dbSession.Transaction)).ToList();
+            var entries = await GetAllExpenseEntriesByExpenseIdAsync(expenseId);
             return expense with { Entries = entries };
         }
 
