@@ -107,8 +107,8 @@ namespace EvenSteven.RepositoryTests
             Assert.Equal(byExpense[0], byId);
 
             var byParticipant = await fixture.ExpenseRepository.GetAllExpenseEntriesByParticipantIdAsync(_bob.Id, TestContext.Current.CancellationToken);
-            Assert.Single(byParticipant);
-            Assert.Equal(400, byParticipant[0].Share);
+            var participant = Assert.Single(byParticipant);
+            Assert.Equal(400, participant.Share);
         }
 
         [Fact]
