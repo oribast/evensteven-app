@@ -24,11 +24,11 @@ namespace EvenSteven.RepositoryTests
         [Fact]
         public async Task CreateExpenseAsync_AndEntries_PopulatesExpenseWithEntries()
         {
-            var expense = await fixture.ExpenseRepository.CreateExpenseAsync(_room.Id, _alice.Id, _bob.Id, 1001, "Pizza");
+            var expense = await fixture.ExpenseRepository.CreateExpenseAsync(_room.Id, _alice.Id, _bob.Id, 1001, "Pizza", TestContext.Current.CancellationToken);
             var shares = BasicAmountSplitter.SplitAmount([_alice.Id, _bob.Id], expense.Amount);
-            await fixture.ExpenseRepository.CreateExpenseEntriesAsync(expense.Id, shares);
+            await fixture.ExpenseRepository.CreateExpenseEntriesAsync(expense.Id, shares, TestContext.Current.CancellationToken);
 
-            var fetched = await fixture.ExpenseRepository.GetExpenseByIdAsync(expense.Id);
+            var fetched = await fixture.ExpenseRepository.GetExpenseByIdAsync(expense.Id, TestContext.Current.CancellationToken);
 
             Assert.NotNull(fetched);
             Assert.Equal(expense.Id, fetched.Id);
@@ -46,7 +46,7 @@ namespace EvenSteven.RepositoryTests
         [Fact]
         public async Task GetExpenseByIdAsync_NonExistingId_ReturnsNull()
         {
-            var expense = await fixture.ExpenseRepository.GetExpenseByIdAsync(Guid.NewGuid());
+            var expense = await fixture.ExpenseRepository.GetExpenseByIdAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
 
             Assert.Null(expense);
         }
@@ -54,21 +54,21 @@ namespace EvenSteven.RepositoryTests
         [Fact]
         public async Task GetAllExpensesByRoomIdAsync_ReturnsExpensesWithTheirEntries()
         {
-            var e1 = await fixture.ExpenseRepository.CreateExpenseAsync(_room.Id, _alice.Id, _alice.Id, 1000, "Lunch");
+            var e1 = await fixture.ExpenseRepository.CreateExpenseAsync(_room.Id, _alice.Id, _alice.Id, 1000, "Lunch", TestContext.Current.CancellationToken);
             await fixture.ExpenseRepository.CreateExpenseEntriesAsync(e1.Id, new Dictionary<Guid, long>
             {
                 [_alice.Id] = 500,
                 [_bob.Id] = 500
-            });
+            }, TestContext.Current.CancellationToken);
 
-            var e2 = await fixture.ExpenseRepository.CreateExpenseAsync(_room.Id, _bob.Id, _alice.Id, 600, "Taxi");
+            var e2 = await fixture.ExpenseRepository.CreateExpenseAsync(_room.Id, _bob.Id, _alice.Id, 600, "Taxi", TestContext.Current.CancellationToken);
             await fixture.ExpenseRepository.CreateExpenseEntriesAsync(e2.Id, new Dictionary<Guid, long>
             {
                 [_alice.Id] = 300,
                 [_bob.Id] = 300
-            });
+            }, TestContext.Current.CancellationToken);
 
-            var expenses = await fixture.ExpenseRepository.GetAllExpensesByRoomIdAsync(_room.Id);
+            var expenses = await fixture.ExpenseRepository.GetAllExpensesByRoomIdAsync(_room.Id, TestContext.Current.CancellationToken);
 
             Assert.Equal(2, expenses.Count);
             Assert.All(expenses, e => Assert.Equal(2, e.Entries.Count));
@@ -77,15 +77,15 @@ namespace EvenSteven.RepositoryTests
         [Fact]
         public async Task RevertExpenseByIdAsync_ActiveExpense_MarksReverted()
         {
-            var expense = await fixture.ExpenseRepository.CreateExpenseAsync(_room.Id, _alice.Id, _alice.Id, 500, "Snacks");
+            var expense = await fixture.ExpenseRepository.CreateExpenseAsync(_room.Id, _alice.Id, _alice.Id, 500, "Snacks", TestContext.Current.CancellationToken);
 
-            await fixture.ExpenseRepository.RevertExpenseByIdAsync(expense.Id, _bob.Id);
+            await fixture.ExpenseRepository.RevertExpenseByIdAsync(expense.Id, _bob.Id, TestContext.Current.CancellationToken);
 
-            var reverted = await fixture.ExpenseRepository.GetExpenseByIdAsync(expense.Id);
+            var reverted = await fixture.ExpenseRepository.GetExpenseByIdAsync(expense.Id, TestContext.Current.CancellationToken);
 
             Assert.NotNull(reverted);
             Assert.True(reverted.IsReverted);
-            Assert.Equal(_bob.Id, reverted.RevertedBy);
+            Assert.Equal(_bob.Id, reverted.RevertedById);
             Assert.NotNull(reverted.RevertedAt);
             Assert.Equal(TimeSpan.Zero, reverted.RevertedAt.Value.Offset);
         }
@@ -93,28 +93,28 @@ namespace EvenSteven.RepositoryTests
         [Fact]
         public async Task ExpenseEntryQueries_ReturnExpectedEntries()
         {
-            var expense = await fixture.ExpenseRepository.CreateExpenseAsync(_room.Id, _alice.Id, _alice.Id, 800);
+            var expense = await fixture.ExpenseRepository.CreateExpenseAsync(_room.Id, _alice.Id, _alice.Id, 800, cancellationToken: TestContext.Current.CancellationToken);
             await fixture.ExpenseRepository.CreateExpenseEntriesAsync(expense.Id, new Dictionary<Guid, long>
             {
                 [_alice.Id] = 400,
                 [_bob.Id] = 400
-            });
+            }, TestContext.Current.CancellationToken);
 
-            var byExpense = await fixture.ExpenseRepository.GetAllExpenseEntriesByExpenseIdAsync(expense.Id);
+            var byExpense = await fixture.ExpenseRepository.GetAllExpenseEntriesByExpenseIdAsync(expense.Id, TestContext.Current.CancellationToken);
             Assert.Equal(2, byExpense.Count);
 
-            var byId = await fixture.ExpenseRepository.GetExpenseEntryByIdAsync(byExpense[0].Id);
+            var byId = await fixture.ExpenseRepository.GetExpenseEntryByIdAsync(byExpense[0].Id, TestContext.Current.CancellationToken);
             Assert.Equal(byExpense[0], byId);
 
-            var byParticipant = await fixture.ExpenseRepository.GetAllExpenseEntriesByParticipantIdAsync(_bob.Id);
-            Assert.Single(byParticipant);
-            Assert.Equal(400, byParticipant[0].Share);
+            var byParticipant = await fixture.ExpenseRepository.GetAllExpenseEntriesByParticipantIdAsync(_bob.Id, TestContext.Current.CancellationToken);
+            var participant = Assert.Single(byParticipant);
+            Assert.Equal(400, participant.Share);
         }
 
         [Fact]
         public async Task GetExpenseEntryByIdAsync_NonExistingId_ReturnsNull()
         {
-            var entry = await fixture.ExpenseRepository.GetExpenseEntryByIdAsync(Guid.NewGuid());
+            var entry = await fixture.ExpenseRepository.GetExpenseEntryByIdAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
 
             Assert.Null(entry);
         }

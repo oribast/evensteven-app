@@ -17,7 +17,7 @@ namespace EvenSteven.Api
             var builder = WebApplication.CreateBuilder(args);
 
             // Register type handlers for correct db work
-            builder.Services.RegisterTypeHandlers();
+            builder.Services.RegisterSqliteTypeHandlers();
 
             // TODO: Replace with fabric <IDbConnectionFactory>(_ => new SqliteConnectionFactory(connectionStringFromDotEnv));
             builder.Services.AddSingleton<IDbConnectionFactory, SqliteConnectionFactory>();
