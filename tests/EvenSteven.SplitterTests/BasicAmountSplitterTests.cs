@@ -10,7 +10,7 @@ namespace EvenSteven.SplitterTests
         [InlineData(2, 1000, new long[] { 500, 500 })]
         [InlineData(3, 1000, new long[] { 334, 333, 333 })]
         [InlineData(7, 5000, new long[] { 715, 715, 714, 714, 714, 714, 714 })]
-        public void SplitAmount_ReturnValidSharesByParticipant(int participantsNumber, long amount, long[] expectedValues)
+        public void SplitAmount_ValidData_ReturnsSharesByParticipant(int participantsNumber, long amount, long[] expectedValues)
         {
             List<Guid> participants = [];
             for (int i = 0; i < participantsNumber; i++)
@@ -25,7 +25,7 @@ namespace EvenSteven.SplitterTests
         }
 
         [Fact]
-        public void SplitAmount_ZeroAmountReturnZeroedDictionary()
+        public void SplitAmount_ZeroAmount_ReturnsZeroedDictionary()
         {
             List<Guid> participants = [];
             for (int i = 0; i < 2; i++)
@@ -41,7 +41,7 @@ namespace EvenSteven.SplitterTests
         }
 
         [Fact]
-        public void SplitAmount_EmptyUsersReturnEmptyDictionary()
+        public void SplitAmount_EmptyUsers_ReturnsEmptyDictionary()
         {
             var sharedAmount = BasicAmountSplitter.SplitAmount([], 100);
 
@@ -49,7 +49,7 @@ namespace EvenSteven.SplitterTests
         }
 
         [Fact]
-        public void SplitAmount_NegativeAmountReturnEmptyDictionary()
+        public void SplitAmount_NegativeAmount_ReturnsEmptyDictionary()
         {
             var sharedAmount = BasicAmountSplitter.SplitAmount([Guid.NewGuid()], -100);
 
@@ -60,7 +60,7 @@ namespace EvenSteven.SplitterTests
         [InlineData(10, 7)]
         [InlineData(13, 999999)]
         [InlineData(100, 123456789)]
-        public void SplitAmount_SumOfSharesEqualsAmount(int participantsNumber, long amount)
+        public void SplitAmount_ValidData_SumOfSharesEqualsAmount(int participantsNumber, long amount)
         {
             List<Guid> participants = [];
             for (int i = 0; i < participantsNumber; i++)
@@ -75,7 +75,7 @@ namespace EvenSteven.SplitterTests
         }
 
         [Fact]
-        public void SplitAmount_ReturnsAllParticipantsAsKeys()
+        public void SplitAmount_MultipleParticipants_ReturnsAllParticipantsAsKeys()
         {
             List<Guid> participants = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
 
@@ -85,7 +85,7 @@ namespace EvenSteven.SplitterTests
         }
 
         [Fact]
-        public void SplitAmount_DuplicateParticipantsThrowException()
+        public void SplitAmount_DuplicateParticipants_ThrowsException()
         {
             var participant = Guid.NewGuid();
             List<Guid> participants = [participant, participant];

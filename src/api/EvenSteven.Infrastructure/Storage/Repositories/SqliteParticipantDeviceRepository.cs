@@ -9,7 +9,7 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
     {
         private const string DeviceColumns = "ParticipantId, DeviceTokenHash, RoomId, CreatedAt";
 
-        public async Task<ParticipantDevice> AddAsync(Guid participantId, string deviceTokenHash, Guid roomId)
+        public async Task<ParticipantDevice> AddAsync(Guid participantId, string deviceTokenHash, Guid roomId, CancellationToken cancellationToken = default)
         {
             var device = new ParticipantDevice(
                 ParticipantId: participantId,
@@ -17,18 +17,20 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                 RoomId: roomId,
                 CreatedAt: DateTimeOffset.UtcNow);
 
-            const string sql = """
-                               INSERT INTO ParticipantDevices (ParticipantId, DeviceTokenHash, RoomId, CreatedAt)
+            const string sql = $"""
+                               INSERT INTO ParticipantDevices ({DeviceColumns})
                                VALUES (@ParticipantId, @DeviceTokenHash, @RoomId, @CreatedAt);
                                """;
 
-            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
-            await connection.ExecuteAsync(sql, device, dbSession.Transaction);
+            var connection = await dbSession.GetConnectionAsync(cancellationToken);
+
+            var command = new CommandDefinition(sql, device, dbSession.Transaction, cancellationToken: cancellationToken);
+            await connection.ExecuteAsync(command);
 
             return device;
         }
 
-        public async Task<ParticipantDevice?> GetByRoomAndDeviceHashAsync(Guid roomId, string deviceTokenHash)
+        public async Task<ParticipantDevice?> GetByRoomAndDeviceHashAsync(Guid roomId, string deviceTokenHash, CancellationToken cancellationToken = default)
         {
             const string sql = $"""
                                 SELECT {DeviceColumns}
@@ -36,14 +38,13 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                 WHERE RoomId = @RoomId AND DeviceTokenHash = @DeviceTokenHash;
                                 """;
 
-            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
-            return await connection.QueryFirstOrDefaultAsync<ParticipantDevice>(
-                sql,
-                new { RoomId = roomId, DeviceTokenHash = deviceTokenHash },
-                dbSession.Transaction);
+            var connection = await dbSession.GetConnectionAsync(cancellationToken);
+
+            var command = new CommandDefinition(sql, new { RoomId = roomId, DeviceTokenHash = deviceTokenHash }, dbSession.Transaction, cancellationToken: cancellationToken);
+            return await connection.QueryFirstOrDefaultAsync<ParticipantDevice>(command);
         }
 
-        public async Task<List<ParticipantDevice>> GetByParticipantIdAsync(Guid participantId)
+        public async Task<List<ParticipantDevice>> GetAllByParticipantIdAsync(Guid participantId, CancellationToken cancellationToken = default)
         {
             const string sql = $"""
                                 SELECT {DeviceColumns}
@@ -52,11 +53,13 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                 ORDER BY CreatedAt, DeviceTokenHash;
                                 """;
 
-            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
-            return [.. await connection.QueryAsync<ParticipantDevice>(sql, new { ParticipantId = participantId }, dbSession.Transaction)];
+            var connection = await dbSession.GetConnectionAsync(cancellationToken);
+
+            var command = new CommandDefinition(sql, new { ParticipantId = participantId }, dbSession.Transaction, cancellationToken: cancellationToken);
+            return [.. await connection.QueryAsync<ParticipantDevice>(command)];
         }
 
-        public async Task<bool> HasDevicesAsync(Guid participantId)
+        public async Task<bool> HasDevicesAsync(Guid participantId, CancellationToken cancellationToken = default)
         {
             const string sql = """
                                SELECT EXISTS (
@@ -66,33 +69,36 @@ namespace EvenSteven.Infrastructure.Storage.Repositories
                                );
                                """;
 
-            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
-            return await connection.ExecuteScalarAsync<bool>(sql, new { ParticipantId = participantId }, dbSession.Transaction);
+            var connection = await dbSession.GetConnectionAsync(cancellationToken);
+
+            var command = new CommandDefinition(sql, new { ParticipantId = participantId }, dbSession.Transaction, cancellationToken: cancellationToken);
+            return await connection.ExecuteScalarAsync<bool>(command);
         }
 
-        public async Task DeleteByRoomAndDeviceHashAsync(Guid roomId, string deviceTokenHash)
+        public async Task DeleteByRoomAndDeviceHashAsync(Guid roomId, string deviceTokenHash, CancellationToken cancellationToken = default)
         {
             const string sql = """
                                DELETE FROM ParticipantDevices
                                WHERE RoomId = @RoomId AND DeviceTokenHash = @DeviceTokenHash;
                                """;
 
-            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
-            await connection.ExecuteAsync(
-                sql,
-                new { RoomId = roomId, DeviceTokenHash = deviceTokenHash },
-                dbSession.Transaction);
+            var connection = await dbSession.GetConnectionAsync(cancellationToken);
+
+            var command = new CommandDefinition(sql, new { RoomId = roomId, DeviceTokenHash = deviceTokenHash }, dbSession.Transaction, cancellationToken: cancellationToken);
+            await connection.ExecuteAsync(command);
         }
 
-        public async Task DeleteByParticipantIdAsync(Guid participantId)
+        public async Task DeleteByParticipantIdAsync(Guid participantId, CancellationToken cancellationToken = default)
         {
             const string sql = """
                                DELETE FROM ParticipantDevices
                                WHERE ParticipantId = @ParticipantId;
                                """;
 
-            var connection = await dbSession.GetConnectionAsync(CancellationToken.None);
-            await connection.ExecuteAsync(sql, new { ParticipantId = participantId }, dbSession.Transaction);
+            var connection = await dbSession.GetConnectionAsync(cancellationToken);
+
+            var command = new CommandDefinition(sql, new { ParticipantId = participantId }, dbSession.Transaction, cancellationToken: cancellationToken);
+            await connection.ExecuteAsync(command);
         }
     }
 }

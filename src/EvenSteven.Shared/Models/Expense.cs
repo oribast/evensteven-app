@@ -8,7 +8,7 @@
         long Amount,
         string? Note,
         bool IsReverted,
-        Guid? RevertedBy,
+        Guid? RevertedById,
         DateTimeOffset? RevertedAt,
         DateTimeOffset CreatedAt
     )

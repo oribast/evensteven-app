@@ -41,16 +41,26 @@ namespace EvenSteven.RepositoryTests
                 var expenseRepo = new SqliteExpenseRepository(session);
 
                 await session.BeginTransactionAsync(CancellationToken.None);
+
                 Assert.NotNull(session.Transaction);
 
-                var room = await roomRepo.CreateRoomAsync("Atomic Room");
-                var alice = await participantRepo.CreateParticipantAsync(room.Id, "Alice", Shared.Models.ParticipantRole.Admin);
-                var bob = await participantRepo.CreateParticipantAsync(room.Id, "Bob");
-                await deviceRepo.AddAsync(alice.Id, new string('a', 64), room.Id);
-                var expense = await expenseRepo.CreateExpenseAsync(room.Id, alice.Id, alice.Id, 1000, "Dinner");
+                // Create a room
+                var room = await roomRepo.CreateAsync("Atomic Room", cancellationToken: TestContext.Current.CancellationToken);
+
+                // Create participants in room
+                var alice = await participantRepo.CreateAsync(room.Id, "Alice", Shared.Models.ParticipantRole.Admin, TestContext.Current.CancellationToken);
+                var bob = await participantRepo.CreateAsync(room.Id, "Bob", cancellationToken: TestContext.Current.CancellationToken);
+
+                // Add a device for Alice
+                await deviceRepo.AddAsync(alice.Id, new string('a', 64), room.Id, TestContext.Current.CancellationToken);
+
+                // Create an expense and its entries
+                var expense = await expenseRepo.CreateAsync(room.Id, alice.Id, alice.Id, 1000, "Dinner", TestContext.Current.CancellationToken);
                 var shares = BasicAmountSplitter.SplitAmount([alice.Id, bob.Id], expense.Amount);
-                await expenseRepo.CreateExpenseEntriesAsync(expense.Id, shares);
-                await roomRepo.IncreaseRoomVersionAsync(room.Id);
+                await expenseRepo.CreateEntriesAsync(expense.Id, shares, TestContext.Current.CancellationToken);
+
+                // Increase room version to simulate a change
+                await roomRepo.IncreaseVersionAsync(room.Id, TestContext.Current.CancellationToken);
 
                 await session.CommitAsync(CancellationToken.None);
                 Assert.Null(session.Transaction);
@@ -60,8 +70,9 @@ namespace EvenSteven.RepositoryTests
             }
 
             await using var verifySession = new DbSession(fixture.ConnectionFactory);
-            var verifyRoom = await new SqliteRoomRepository(verifySession).GetRoomByIdAsync(roomId);
-            var verifyExpense = await new SqliteExpenseRepository(verifySession).GetExpenseByIdAsync(expenseId);
+
+            var verifyRoom = await new SqliteRoomRepository(verifySession).GetByIdAsync(roomId, TestContext.Current.CancellationToken);
+            var verifyExpense = await new SqliteExpenseRepository(verifySession).GetByIdAsync(expenseId, TestContext.Current.CancellationToken);
 
             Assert.NotNull(verifyRoom);
             Assert.Equal(2, verifyRoom.Version);
@@ -79,18 +90,18 @@ namespace EvenSteven.RepositoryTests
                 var roomRepo = new SqliteRoomRepository(session);
                 var participantRepo = new SqliteParticipantRepository(session);
 
-                await session.BeginTransactionAsync(CancellationToken.None);
+                await session.BeginTransactionAsync(TestContext.Current.CancellationToken);
 
-                var room = await roomRepo.CreateRoomAsync("Rolled Back Room");
-                await participantRepo.CreateParticipantAsync(room.Id, "Alice");
+                var room = await roomRepo.CreateAsync("Rolled Back Room", cancellationToken: TestContext.Current.CancellationToken);
+                await participantRepo.CreateAsync(room.Id, "Alice", cancellationToken: TestContext.Current.CancellationToken);
                 roomId = room.Id;
 
-                await session.RollbackAsync(CancellationToken.None);
+                await session.RollbackAsync(TestContext.Current.CancellationToken);
                 Assert.Null(session.Transaction);
             }
 
             await using var verifySession = new DbSession(fixture.ConnectionFactory);
-            var fetched = await new SqliteRoomRepository(verifySession).GetRoomByIdAsync(roomId);
+            var fetched = await new SqliteRoomRepository(verifySession).GetByIdAsync(roomId, TestContext.Current.CancellationToken);
 
             Assert.Null(fetched);
         }
@@ -104,13 +115,13 @@ namespace EvenSteven.RepositoryTests
             {
                 var roomRepo = new SqliteRoomRepository(session);
 
-                await session.BeginTransactionAsync(CancellationToken.None);
-                var room = await roomRepo.CreateRoomAsync("Uncommitted Room");
+                await session.BeginTransactionAsync(TestContext.Current.CancellationToken);
+                var room = await roomRepo.CreateAsync("Uncommitted Room", cancellationToken: TestContext.Current.CancellationToken);
                 roomId = room.Id;
             }
 
             await using var verifySession = new DbSession(fixture.ConnectionFactory);
-            var fetched = await new SqliteRoomRepository(verifySession).GetRoomByIdAsync(roomId);
+            var fetched = await new SqliteRoomRepository(verifySession).GetByIdAsync(roomId, TestContext.Current.CancellationToken);
 
             Assert.Null(fetched);
         }
@@ -126,12 +137,19 @@ namespace EvenSteven.RepositoryTests
         }
 
         [Fact]
-        public async Task CommitAndRollback_WithoutActiveTransaction_ThrowInvalidOperationException()
+        public async Task CommitAsync_WithoutActiveTransaction_ThrowsInvalidOperationException()
         {
             await using var session = new DbSession(fixture.ConnectionFactory);
 
             await Assert.ThrowsAsync<InvalidOperationException>(
                 () => session.CommitAsync(CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task RollbackAsync_WithoutActiveTransaction_ThrowsInvalidOperationException()
+        {
+            await using var session = new DbSession(fixture.ConnectionFactory);
+
             await Assert.ThrowsAsync<InvalidOperationException>(
                 () => session.RollbackAsync(CancellationToken.None));
         }
