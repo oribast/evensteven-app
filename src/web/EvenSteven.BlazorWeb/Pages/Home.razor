@@ -2,9 +2,9 @@
 @layout LandingLayout
 @using System.Globalization
 
-<PageTitle>EvenSteven | Делите счета, а не дружбу</PageTitle>
+<PageTitle>EvenSteven - учёт общих трат</PageTitle>
 
-<div class="es-page @(_isLightTheme ? "theme-light" : "")">
+<div class="es-page es-page--landing @(_isLightTheme ? "theme-light" : "")">
     <div class="es-grain" aria-hidden="true"></div>
     <div class="es-glow es-glow--top" aria-hidden="true"></div>
     <div class="es-glow es-glow--right" aria-hidden="true"></div>
@@ -12,13 +12,13 @@
     <!-- Fixed Top Navigation -->
     <header class="es-nav fixed-top">
         <div class="container-xl d-flex align-items-center justify-content-between gap-3">
-            <a href="/" class="es-brand">
+            <a href="#launch" class="es-brand">
                 <span>EVENSTEVEN</span>
             </a>
 
             <nav class="es-nav-links d-none d-lg-flex" aria-label="Навигация">
-                <a href="#features">Возможности</a>
-                <a href="#workflow">Как это работает</a>
+                <a href="#features">Что умеет</a>
+                <a href="#workflow">Как работает</a>
             </nav>
 
             <div class="es-nav-actions d-none d-lg-flex align-items-center gap-3">
@@ -57,8 +57,8 @@
         {
             <div class="es-mobile-menu d-lg-none">
                 <div class="container-xl d-flex flex-column gap-3 py-3">
-                    <a href="#features" @onclick="CloseMobileMenu">Возможности</a>
-                    <a href="#workflow" @onclick="CloseMobileMenu">Как это работает</a>
+                    <a href="#features" @onclick="CloseMobileMenu">Что умеет</a>
+                    <a href="#workflow" @onclick="CloseMobileMenu">Как работает</a>
                     <a href="#launch" class="es-btn es-btn--primary w-100" @onclick="CloseMobileMenu">
                         <span>Создать комнату</span>
                         <span class="es-arrow">↗</span>
@@ -75,25 +75,19 @@
             <div class="container-xl">
                 <div class="row align-items-center g-4 g-xl-5">
                     <div class="col-12 col-lg-7">
-                        <div class="es-eyebrow es-reveal" style="--d: 0ms;">
-                            <span class="es-mono">[01]</span>
-                            <span>ЧЕСТНЫЙ РАСЧЁТ ОБЩИХ ТРАТ</span>
-                        </div>
-
-                        <h1 class="es-h1 es-reveal" style="--d: 90ms;">
-                            Делите счета.<br />
-                            Берегите друзей<br />
-                            <span class="es-serif-italic">до копейки.</span>
+                        <h1 class="es-h1 es-reveal" style="--d: 0ms;">
+                            Общие траты<br />
+                            для поездок и друзей<br />
+                            <span class="es-serif-italic">без регистрации.</span>
                         </h1>
 
-                        <p class="es-lead es-reveal" style="--d: 180ms;">
-                            Создайте общую комнату за пару секунд. Записывайте траты,
-                            делите остатки без округления «на глаз» и сразу видите,
-                            кто кому и сколько должен, без аккаунтов и лишних таблиц.
+                        <p class="es-lead es-reveal" style="--d: 100ms;">
+                            Создайте комнату и отправьте ссылку в чат. Записывайте чеки поровну
+                            или точными суммами - сервис сам посчитает, кто кому должен и сколько перевести.
                         </p>
 
                         <!-- Action Switcher: Create / Join -->
-                        <div class="es-launch-card es-reveal" style="--d: 260ms;">
+                        <div class="es-launch-card es-reveal" style="--d: 180ms;">
                             <div class="es-tabs" role="tablist">
                                 <button type="button"
                                         class="es-tab @(_activeTab == "create" ? "is-active" : "")"
@@ -112,10 +106,10 @@
                                 <form class="d-flex flex-column flex-sm-row gap-2" @onsubmit="HandleCreateRoom" @onsubmit:preventDefault>
                                     <input type="text"
                                            class="es-input flex-grow-1"
-                                           placeholder="Например: Поездка в Сочи, Соседи..."
+                                           placeholder="Поездка в Сочи, Ужин, Квартира"
                                            maxlength="60"
                                            @bind="_roomTitle" />
-                                    <button type="submit" class="es-btn es-btn--primary">
+                                    <button type="submit" class="es-btn es-btn--primary es-launch-submit">
                                         <span>Создать</span>
                                         <span class="es-arrow">→</span>
                                     </button>
@@ -125,11 +119,11 @@
                             {
                                 <form class="d-flex flex-column flex-sm-row gap-2" @onsubmit="HandleJoinRoom" @onsubmit:preventDefault>
                                     <input type="text"
-                                           class="es-input es-mono flex-grow-1"
-                                           placeholder="Код из 8 символов (напр. aB9xK2pQ)"
-                                           maxlength="8"
+                                           class="es-input flex-grow-1"
+                                           placeholder="Код из 10 символов"
+                                           maxlength="10"
                                            @bind="_inviteCode" />
-                                    <button type="submit" class="es-btn es-btn--primary">
+                                    <button type="submit" class="es-btn es-btn--primary es-launch-submit">
                                         <span>Войти</span>
                                         <span class="es-arrow">→</span>
                                     </button>
@@ -142,33 +136,32 @@
                             }
                         </div>
 
-                        <div class="es-metrics d-flex flex-wrap align-items-center gap-3 gap-sm-4 es-reveal" style="--d: 340ms;">
+                        <div class="es-metrics d-flex flex-wrap align-items-center gap-3 gap-sm-4 es-reveal" style="--d: 260ms;">
                             <div class="es-metric">
-                                <span class="es-metric-val es-mono">0,00 ₽</span>
-                                <span class="es-metric-lbl">Потерянных копеек</span>
+                                <span class="es-metric-val">Без аккаунта</span>
+                                <span class="es-metric-lbl">Вход по имени в комнате</span>
                             </div>
                             <div class="es-metric-sep d-none d-sm-block"></div>
                             <div class="es-metric">
-                                <span class="es-metric-val es-mono">8 СИМВ.</span>
-                                <span class="es-metric-lbl">Код приглашения</span>
+                                <span class="es-metric-val">До копейки</span>
+                                <span class="es-metric-lbl">Ничего не теряется при делении</span>
                             </div>
                             <div class="es-metric-sep d-none d-sm-block"></div>
                             <div class="es-metric">
-                                <span class="es-metric-val es-mono">100%</span>
-                                <span class="es-metric-lbl">Без регистрации</span>
+                                <span class="es-metric-val">Телефон + ПК</span>
+                                <span class="es-metric-lbl">Связка по 6-значному коду</span>
                             </div>
                         </div>
                     </div>
 
                     <!-- Interactive Live Split Widget -->
-                    <div class="col-12 col-lg-5 es-reveal" style="--d: 200ms;">
+                    <div class="col-12 col-lg-5 es-reveal" style="--d: 160ms;">
                         <div class="es-widget">
                             <div class="es-widget-head">
                                 <div>
-                                    <span class="es-mono es-widget-kicker">ПРЕВЬЮ АЛГОРИТМА</span>
-                                    <h2 class="es-widget-title">Точное деление</h2>
+                                    <span class="es-mono es-widget-kicker">ПРИМЕР ДЕЛЕНИЯ</span>
+                                    <h2 class="es-widget-title">Как делится чек</h2>
                                 </div>
-                                <span class="es-badge es-mono">EVENSTEVEN CORE</span>
                             </div>
 
                             <div class="es-presets">
@@ -220,7 +213,7 @@
                             </div>
 
                             <div class="es-widget-foot es-mono">
-                                <span>ИТОГО РАСПРЕДЕЛЕНО</span>
+                                <span>ИТОГО</span>
                                 <span class="es-accent-text">@FormatKopecks(_amountCents)</span>
                             </div>
                         </div>
@@ -233,40 +226,39 @@
         <section class="es-section" id="features">
             <div class="container-xl">
                 <div class="es-section-head">
-                    <span class="es-mono es-eyebrow-sm">[02] АРХИТЕКТУРА</span>
-                    <h2 class="es-h2">Сделано для компаний, <span class="es-serif-italic">а не для Excel.</span></h2>
+                    <h2 class="es-h2">Что умеет EvenSteven</h2>
                 </div>
 
                 <div class="row g-3">
                     <div class="col-12 col-lg-8">
                         <article class="es-bento-card h-100">
                             <span class="es-card-num es-mono">01</span>
-                            <h3>Комнаты без лишних барьеров</h3>
-                            <p>Создайте комнату одним названием и отправьте друзьям 8-символьный код. Никаких скачиваний, подтверждений почты и паролей.</p>
+                            <h3>Вход по ссылке и имени</h3>
+                            <p>Не нужно вводить почту или ставить приложение - откройте ссылку и выберите своё имя в списке. Если комната приватная, на неё можно поставить общий пароль, а второе устройство подключить по 6-значному коду.</p>
                         </article>
                     </div>
 
                     <div class="col-12 col-lg-4">
                         <article class="es-bento-card h-100">
                             <span class="es-card-num es-mono">02</span>
-                            <h3>Математика до копейки</h3>
-                            <p>Целочисленные расчёты в копейках гарантируют, что сумма долей всегда сходится с чеком. Лишние копейки распределяются честно.</p>
+                            <h3>Сходится до копейки</h3>
+                            <p>Все суммы считаются в целых копейках. Если 1 000 ₽ не делится на троих ровно, лишняя копейка явно отдаётся одному участнику - сумма долей всегда равна чеку.</p>
                         </article>
                     </div>
 
                     <div class="col-12 col-lg-4">
                         <article class="es-bento-card h-100">
                             <span class="es-card-num es-mono">03</span>
-                            <h3>Живые балансы</h3>
-                            <p>Каждая трата и отмена автоматически пересчитывают баланс участников: сразу видно, кто в плюсе, а кто должен.</p>
+                            <h3>Готовый список переводов</h3>
+                            <p>После каждого чека балансы пересчитываются сами. Вместо кучи мелких переводов между всеми - короткий список, кому и сколько отправить.</p>
                         </article>
                     </div>
 
                     <div class="col-12 col-lg-8">
                         <article class="es-bento-card h-100">
                             <span class="es-card-num es-mono">04</span>
-                            <h3>Ключ редактирования и чистые отмены</h3>
-                            <p>Ошиблись в чеке? Отмените трату в один клик с сохранением истории и синхронизацией версии комнаты.</p>
+                            <h3>Отмена вместо удаления</h3>
+                            <p>Ошиблись в сумме или плательщике - отмените трату. Запись останется в истории с пометкой, кто и когда её отменил. Если участник вышел из комнаты, его старые траты тоже не ломают расчёт.</p>
                         </article>
                     </div>
                 </div>
@@ -274,45 +266,29 @@
         </section>
 
         <!-- 3-Step Workflow -->
-        <section class="es-section" id="workflow">
+        <section class="es-section es-section--workflow" id="workflow">
             <div class="container-xl">
                 <div class="es-section-head">
-                    <span class="es-mono es-eyebrow-sm">[03] СЦЕНАРИЙ</span>
-                    <h2 class="es-h2">Три шага к <span class="es-serif-italic">балансу.</span></h2>
+                    <h2 class="es-h2">Как это работает</h2>
                 </div>
 
                 <div class="row g-0 es-steps">
                     <div class="col-12 col-md-4 es-step">
-                        <span class="es-step-idx es-mono">01 / СТАРТ</span>
-                        <h3>Откройте комнату</h3>
-                        <p>Задайте название поездки, ужина или квартиры и получите короткий код.</p>
+                        <span class="es-step-idx es-mono">01</span>
+                        <h3>Создайте комнату</h3>
+                        <p>Задайте название, добавьте имена участников (и пароль, если нужно) и скиньте ссылку в общий чат.</p>
                     </div>
                     <div class="col-12 col-md-4 es-step">
-                        <span class="es-step-idx es-mono">02 / УЧЁТ</span>
-                        <h3>Добавляйте траты</h3>
-                        <p>Укажите, кто платил и на кого делить, а алгоритм сам разнесёт суммы.</p>
+                        <span class="es-step-idx es-mono">02</span>
+                        <h3>Вносите чеки</h3>
+                        <p>Укажите, кто платил, и разделите сумму поровну или точными числами на каждого участника.</p>
                     </div>
                     <div class="col-12 col-md-4 es-step">
-                        <span class="es-step-idx es-mono">03 / РАСЧЁТ</span>
-                        <h3>Закройте счёт</h3>
-                        <p>Посмотрите итоговый баланс каждого участника и переведите разницу.</p>
+                        <span class="es-step-idx es-mono">03</span>
+                        <h3>Закройте долги</h3>
+                        <p>Откройте сводку балансов - там уже посчитано, кто кому и сколько должен перевести.</p>
                     </div>
                 </div>
-            </div>
-        </section>
-
-        <!-- Final CTA -->
-        <section class="es-cta">
-            <div class="container-xl">
-                <span class="es-mono es-eyebrow-sm">ГОТОВЫ НАЧАТЬ?</span>
-                <h2 class="es-cta-title">
-                    Хватит считать в уме<br />
-                    <span class="es-serif-italic">за общим столом.</span>
-                </h2>
-                <a href="#launch" class="es-btn es-btn--primary es-btn--lg">
-                    <span>Открыть комнату сейчас</span>
-                    <span class="es-arrow">↑</span>
-                </a>
             </div>
         </section>
     </main>
@@ -363,10 +339,10 @@
 
     private void HandleJoinRoom()
     {
-        if (string.IsNullOrWhiteSpace(_inviteCode) || _inviteCode.Trim().Length < 8)
+        if (string.IsNullOrWhiteSpace(_inviteCode) || _inviteCode.Trim().Length < 10)
         {
             _isActionError = true;
-            _actionFeedback = "Введите 8-символьный код приглашения.";
+            _actionFeedback = "Введите 10-символьный код приглашения.";
             return;
         }
 
