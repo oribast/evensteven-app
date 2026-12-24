@@ -1,0 +1,656 @@
+@page "/r/{InviteCode}"
+@layout FocusLayout
+
+<PageTitle>@(_roomTitle is not null ? $"{_roomTitle} - EvenSteven" : "Вход в комнату - EvenSteven")</PageTitle>
+
+<div class="es-focus-card es-room-card">
+    @if (_isLoading)
+    {
+        <div class="es-card text-center py-4">
+            <span class="es-mono es-room-kicker">ЗАГРУЗКА</span>
+            <p class="es-room-lead mb-0">Проверяем комнату <span class="es-mono">@InviteCode</span>...</p>
+        </div>
+    }
+    else if (_view == RoomView.NotFound)
+    {
+        <div class="es-room-head">
+            <span class="es-mono es-room-kicker">404</span>
+            <h1 class="es-room-title">Комната не найдена</h1>
+            <p class="es-room-lead">
+                Проверьте код <span class="es-mono">@InviteCode</span> или создайте новую комнату.
+            </p>
+        </div>
+
+        <div class="es-card d-flex flex-column gap-2">
+            <a href="/create" class="es-btn es-btn--primary w-100">
+                <span>Создать комнату</span>
+                <span class="es-arrow">→</span>
+            </a>
+            <a href="/" class="es-btn w-100">На главную</a>
+        </div>
+    }
+    else if (_view == RoomView.PasswordRequired)
+    {
+        <div class="es-room-head">
+            <span class="es-mono es-room-kicker">ЗАКРЫТАЯ КОМНАТА</span>
+            <h1 class="es-room-title">Введите пароль</h1>
+            <p class="es-room-lead">
+                Комната защищена паролем. После входа браузер запомнится.
+            </p>
+        </div>
+
+        <div class="es-card es-room-surface">
+            <form class="es-room-form" @onsubmit="HandleVerifyPasswordAsync" @onsubmit:preventDefault novalidate>
+                <div class="es-field">
+                    <label class="es-label es-mono" for="join-password">ПАРОЛЬ КОМНАТЫ</label>
+                    <div class="es-password-wrap">
+                        <input id="join-password"
+                               @ref="_passwordInput"
+                               type="@(_showPassword ? "text" : "password")"
+                               class="es-input w-100 es-password-input @(_passwordError is not null ? "es-input--error" : "")"
+                               placeholder="Введите пароль"
+                               autocomplete="current-password"
+                               aria-invalid="@(_passwordError is not null)"
+                               disabled="@(_passwordRateLimited)"
+                               @bind="_password"
+                               @bind:event="oninput"
+                               @bind:after="ClearPasswordError" />
+                        <button type="button"
+                                class="es-password-toggle es-mono"
+                                aria-label="@(_showPassword ? "Скрыть пароль" : "Показать пароль")"
+                                @onclick="TogglePasswordVisibility">
+                            @(_showPassword ? "Скрыть" : "Показать")
+                        </button>
+                    </div>
+                    @if (_passwordError is not null)
+                    {
+                        <div class="es-field-error es-mono">@_passwordError</div>
+                    }
+                </div>
+
+                <button type="submit"
+                        class="es-btn es-btn--primary w-100"
+                        disabled="@(_passwordRateLimited)">
+                    <span>Войти</span>
+                    <span class="es-arrow">→</span>
+                </button>
+
+                <div class="es-divider es-mono">или</div>
+
+                <button type="button" class="es-btn w-100" @onclick="OpenPairCodeView">
+                    Войти по PairCode
+                </button>
+            </form>
+        </div>
+    }
+    else if (_view == RoomView.PairCode)
+    {
+        <div class="es-room-head">
+            <span class="es-mono es-room-kicker">ВТОРОЕ УСТРОЙСТВО</span>
+            <h1 class="es-room-title">Вход по PairCode</h1>
+            <p class="es-room-lead">
+                Введите 6-значный код с другого устройства. Имя выбирать не нужно.
+            </p>
+        </div>
+
+        <div class="es-card es-room-surface">
+            <form class="es-room-form" @onsubmit="HandlePairAsync" @onsubmit:preventDefault novalidate>
+                <div class="es-field">
+                    <label class="es-label es-mono" for="pair-code">6-ЗНАЧНЫЙ КОД</label>
+                    <input id="pair-code"
+                           @ref="_pairCodeInput"
+                           type="text"
+                           inputmode="numeric"
+                           maxlength="6"
+                           autocomplete="one-time-code"
+                           placeholder="000000"
+                           class="es-input es-mono es-pair-input w-100 @(_pairError is not null ? "es-input--error" : "")"
+                           aria-invalid="@(_pairError is not null)"
+                           @bind="_pairCode"
+                           @bind:event="oninput"
+                           @bind:after="ClearPairError" />
+                    @if (_pairError is not null)
+                    {
+                        <div class="es-field-error es-mono">@_pairError</div>
+                    }
+                </div>
+
+                <button type="submit" class="es-btn es-btn--primary w-100">
+                    <span>Привязать устройство</span>
+                    <span class="es-arrow">→</span>
+                </button>
+
+                <button type="button" class="es-btn w-100" @onclick="BackFromPairCode">
+                    ← Назад
+                </button>
+            </form>
+        </div>
+    }
+    else if (_view == RoomView.SelectParticipant)
+    {
+        <div class="es-room-head">
+            <span class="es-mono es-room-kicker">@_roomTitle</span>
+            <h1 class="es-room-title">Кто вы в этой комнате?</h1>
+            <p class="es-room-lead">
+                Выберите своё имя из списка или подключите это устройство по коду.
+            </p>
+        </div>
+
+        <div class="es-card es-room-surface">
+            @if (_pendingClaim is not null)
+            {
+                <div class="es-confirm-box">
+                    <div class="es-confirm-title">Войти как @_pendingClaim.Name?</div>
+                    <p class="es-confirm-text">
+                        Другие участники не смогут выбрать это имя.
+                    </p>
+                    <div class="d-flex flex-column flex-sm-row gap-2">
+                        <button type="button" class="es-btn es-btn--primary flex-grow-1" @onclick="ConfirmClaimAsync">
+                            Подтвердить
+                        </button>
+                        <button type="button" class="es-btn flex-grow-1" @onclick="CancelClaim">
+                            Отмена
+                        </button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="es-slot-list" role="list">
+                    @foreach (var p in _participants)
+                    {
+                        if (p.IsClaimed)
+                        {
+                            <div class="es-slot es-slot--claimed" role="listitem">
+                                <span class="es-slot-user">
+                                    <span class="es-avatar es-mono">@p.Name[..1].ToUpperInvariant()</span>
+                                    <span class="es-slot-name">@p.Name</span>
+                                </span>
+                                <span class="es-slot-badge es-mono">Уже в комнате</span>
+                            </div>
+                        }
+                        else
+                        {
+                            <button type="button"
+                                    class="es-slot es-slot--free"
+                                    role="listitem"
+                                    @onclick="() => SelectFreeSlot(p)">
+                                <span class="es-slot-user">
+                                    <span class="es-avatar es-mono">@p.Name[..1].ToUpperInvariant()</span>
+                                    <span class="es-slot-name">@p.Name</span>
+                                </span>
+                                <span class="es-arrow es-mono">→</span>
+                            </button>
+                        }
+                    }
+                </div>
+
+                @if (_selectError is not null)
+                {
+                    <div class="es-feedback es-feedback--error es-mono">@_selectError</div>
+                }
+
+                @if (_allowSelfJoin)
+                {
+                    @if (_showSelfJoin)
+                    {
+                        <form class="es-self-join" @onsubmit="HandleSelfJoinAsync" @onsubmit:preventDefault novalidate>
+                            <div class="es-field">
+                                <label class="es-label es-mono" for="self-join-name">ВАШЕ ИМЯ</label>
+                                <div class="d-flex flex-column flex-sm-row gap-2">
+                                    <input id="self-join-name"
+                                           @ref="_selfJoinInput"
+                                           type="text"
+                                           maxlength="100"
+                                           autocomplete="given-name"
+                                           placeholder="Введите имя"
+                                           class="es-input flex-grow-1 @(_selfJoinError is not null ? "es-input--error" : "")"
+                                           aria-invalid="@(_selfJoinError is not null)"
+                                           @bind="_selfJoinName"
+                                           @bind:event="oninput"
+                                           @bind:after="ClearSelfJoinError" />
+                                    <button type="submit" class="es-btn es-btn--primary es-join-submit">
+                                        Войти
+                                    </button>
+                                </div>
+                                @if (_selfJoinError is not null)
+                                {
+                                    <div class="es-field-error es-mono">@_selfJoinError</div>
+                                }
+                            </div>
+                        </form>
+                    }
+                    else
+                    {
+                        <button type="button" class="es-btn w-100 mt-3" @onclick="OpenSelfJoinAsync">
+                            + Меня нет в списке
+                        </button>
+                    }
+                }
+
+                <div class="es-divider es-mono">или</div>
+
+                <button type="button" class="es-btn w-100" @onclick="OpenPairCodeView">
+                    Войти по PairCode
+                </button>
+            }
+        </div>
+    }
+    else if (_view == RoomView.Joined && _currentParticipant is not null)
+    {
+        <div class="es-room-head">
+            <span class="es-mono es-room-kicker">@_roomTitle</span>
+            <h1 class="es-room-title">Вы в комнате</h1>
+            <p class="es-room-lead">
+                Заглушка экрана комнаты - здесь позже будут траты и балансы.
+            </p>
+        </div>
+
+        <div class="es-card es-room-surface es-room-form">
+            <div class="es-joined-profile">
+                <span class="es-avatar es-mono">@_currentParticipant.Name[..1].ToUpperInvariant()</span>
+                <div class="flex-grow-1 min-w-0">
+                    <div class="es-joined-name">@_currentParticipant.Name</div>
+                    <div class="es-joined-meta es-mono">
+                        Роль: @(_currentParticipant.Role == 1 ? "Admin" : "Member") · @InviteCode
+                    </div>
+                </div>
+            </div>
+
+            @if (_generatedPairCode is not null)
+            {
+                <div class="es-confirm-box text-center">
+                    <span class="es-mono es-label">КОД ДЛЯ ВТОРОГО УСТРОЙСТВА</span>
+                    <div class="es-generated-code es-mono">@_generatedPairCode</div>
+                    <p class="es-confirm-text mb-0">
+                        Действует 5 минут (до @_generatedPairExpiresAt?.ToLocalTime().ToString("HH:mm")).
+                    </p>
+                </div>
+            }
+
+            <button type="button" class="es-btn es-btn--primary w-100" @onclick="GenerateMockPairCode">
+                Подключить другое устройство
+            </button>
+
+            <button type="button" class="es-btn w-100" @onclick="HandleUnbindDevice">
+                Это не я / Сменить имя
+            </button>
+
+            @if (_joinedFeedback is not null)
+            {
+                <div class="es-feedback @(_joinedFeedbackIsError ? "es-feedback--error" : "") es-mono">
+                    @_joinedFeedback
+                </div>
+            }
+        </div>
+    }
+
+    @* TODO: Remove demo panel after connecting real API endpoints *@
+    <div class="es-demo-bar">
+        <span class="es-mono es-demo-label">DEMO</span>
+        <button type="button" class="es-chip @(_demoHasPassword ? "is-active" : "")" @onclick="ToggleDemoPassword">
+            Пароль: @(_demoHasPassword ? "вкл (1234)" : "выкл")
+        </button>
+        <button type="button" class="es-chip @(_allowSelfJoin ? "is-active" : "")" @onclick="ToggleDemoSelfJoin">
+            SelfJoin: @(_allowSelfJoin ? "вкл" : "выкл")
+        </button>
+        <button type="button" class="es-chip @(_view == RoomView.NotFound ? "is-active" : "")" @onclick="ToggleDemoNotFound">
+            404
+        </button>
+        <span class="es-mono es-demo-hint">PairCode: 482915</span>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public string InviteCode { get; set; } = string.Empty;
+
+    private enum RoomView
+    {
+        NotFound,
+        PasswordRequired,
+        SelectParticipant,
+        PairCode,
+        Joined
+    }
+
+    private sealed record MockParticipant(Guid Id, string Name, int Role, bool IsClaimed);
+
+    private const string DemoPassword = "1234";
+    private const string DemoPairCode = "482915";
+    private const int MaxPasswordAttempts = 5;
+    private const int MaxPairAttempts = 3;
+
+    private ElementReference _passwordInput;
+    private ElementReference _pairCodeInput;
+    private ElementReference _selfJoinInput;
+
+    private bool _isLoading = true;
+    private RoomView _view;
+    private RoomView _viewBeforePair;
+
+    private string? _roomTitle;
+    private bool _demoHasPassword;
+    private bool _passwordVerified;
+    private bool _allowSelfJoin = true;
+    private bool _forceNotFound;
+
+    private List<MockParticipant> _participants = [];
+    private MockParticipant? _currentParticipant;
+    private MockParticipant? _pendingClaim;
+
+    private string _password = string.Empty;
+    private bool _showPassword;
+    private string? _passwordError;
+    private int _passwordAttempts;
+    private bool _passwordRateLimited;
+
+    private string _pairCode = string.Empty;
+    private string? _pairError;
+    private int _pairAttempts;
+    private bool _pairCodeInvalidated;
+
+    private bool _showSelfJoin;
+    private string _selfJoinName = string.Empty;
+    private string? _selfJoinError;
+    private string? _selectError;
+
+    private string? _generatedPairCode;
+    private DateTimeOffset? _generatedPairExpiresAt;
+    private string? _joinedFeedback;
+    private bool _joinedFeedbackIsError;
+
+    private string? _loadedCode;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!string.Equals(_loadedCode, InviteCode, StringComparison.Ordinal))
+        {
+            _loadedCode = InviteCode;
+            await LoadRoomAsync();
+        }
+    }
+
+    private async Task LoadRoomAsync()
+    {
+        _isLoading = true;
+        ResetTransientErrors();
+
+        // TODO: Replace with GET /api/rooms/{InviteCode}
+        await Task.Delay(150);
+
+        if (_forceNotFound || string.IsNullOrWhiteSpace(InviteCode) || InviteCode.Length < 4)
+        {
+            _roomTitle = null;
+            _view = RoomView.NotFound;
+            _isLoading = false;
+            return;
+        }
+
+        _roomTitle = "Поездка в Сочи";
+
+        if (_participants.Count == 0)
+        {
+            _participants =
+            [
+                new MockParticipant(Guid.CreateVersion7(), "Алексей", Role: 1, IsClaimed: true),
+                new MockParticipant(Guid.CreateVersion7(), "Дима", Role: 0, IsClaimed: true),
+                new MockParticipant(Guid.CreateVersion7(), "Мария", Role: 0, IsClaimed: false),
+                new MockParticipant(Guid.CreateVersion7(), "Иван", Role: 0, IsClaimed: false)
+            ];
+        }
+
+        if (_currentParticipant is not null)
+        {
+            _view = RoomView.Joined;
+        }
+        else if (_demoHasPassword && !_passwordVerified)
+        {
+            _view = RoomView.PasswordRequired;
+        }
+        else
+        {
+            _view = RoomView.SelectParticipant;
+        }
+
+        _isLoading = false;
+    }
+
+    private void TogglePasswordVisibility() => _showPassword = !_showPassword;
+    private void ClearPasswordError() => _passwordError = null;
+    private void ClearPairError() => _pairError = null;
+    private void ClearSelfJoinError() => _selfJoinError = null;
+
+    private async Task HandleVerifyPasswordAsync()
+    {
+        if (_passwordRateLimited)
+        {
+            return;
+        }
+
+        _passwordError = null;
+        if (string.IsNullOrWhiteSpace(_password))
+        {
+            _passwordError = "Введите пароль комнаты.";
+            await _passwordInput.FocusAsync();
+            return;
+        }
+
+        // TODO: Replace with POST /api/rooms/{InviteCode}/verify-password
+        if (_password != DemoPassword)
+        {
+            _passwordAttempts++;
+            if (_passwordAttempts >= MaxPasswordAttempts)
+            {
+                _passwordRateLimited = true;
+                _passwordError = "Слишком много попыток. Попробуйте позже.";
+                return;
+            }
+
+            _passwordError = $"Неверный пароль (осталось попыток: {MaxPasswordAttempts - _passwordAttempts}).";
+            await _passwordInput.FocusAsync();
+            return;
+        }
+
+        _passwordVerified = true;
+        _passwordAttempts = 0;
+        _password = string.Empty;
+        _view = RoomView.SelectParticipant;
+    }
+
+    private void OpenPairCodeView()
+    {
+        _viewBeforePair = _view;
+        _pairCode = string.Empty;
+        _pairError = null;
+        _view = RoomView.PairCode;
+    }
+
+    private void BackFromPairCode()
+    {
+        _pairError = null;
+        _view = _viewBeforePair;
+    }
+
+    private async Task HandlePairAsync()
+    {
+        _pairError = null;
+        var code = _pairCode.Trim();
+
+        if (code.Length != 6 || !code.All(char.IsDigit))
+        {
+            _pairError = "Введите 6 цифр.";
+            await _pairCodeInput.FocusAsync();
+            return;
+        }
+
+        // TODO: Replace with POST /api/rooms/{InviteCode}/pair
+        var validCode = _generatedPairCode ?? DemoPairCode;
+        if (_pairCodeInvalidated || code != validCode)
+        {
+            _pairAttempts++;
+            if (_pairAttempts >= MaxPairAttempts)
+            {
+                _pairCodeInvalidated = true;
+                _generatedPairCode = null;
+                _pairError = "Код сброшен после неверных попыток. Сгенерируйте новый.";
+                return;
+            }
+
+            _pairError = "Неверный или истёкший код.";
+            await _pairCodeInput.FocusAsync();
+            return;
+        }
+
+        _pairAttempts = 0;
+        _generatedPairCode = null;
+        _generatedPairExpiresAt = null;
+        _currentParticipant = _participants.FirstOrDefault(p => p.Name == "Дима") ?? _participants[0];
+        _joinedFeedback = "Устройство привязано по PairCode (демо).";
+        _joinedFeedbackIsError = false;
+        _view = RoomView.Joined;
+    }
+
+    private void SelectFreeSlot(MockParticipant participant)
+    {
+        _selectError = null;
+        _pendingClaim = participant;
+    }
+
+    private void CancelClaim() => _pendingClaim = null;
+
+    private async Task ConfirmClaimAsync()
+    {
+        if (_pendingClaim is null)
+        {
+            return;
+        }
+
+        // TODO: Replace with POST /api/rooms/{InviteCode}/participants/{id}/claim
+        await Task.CompletedTask;
+
+        var idx = _participants.FindIndex(p => p.Id == _pendingClaim.Id);
+        if (idx < 0 || _participants[idx].IsClaimed)
+        {
+            _selectError = "Другой участник уже занял это имя.";
+            _pendingClaim = null;
+            return;
+        }
+
+        var claimed = _participants[idx] with { IsClaimed = true };
+        _participants[idx] = claimed;
+        _currentParticipant = claimed;
+        _pendingClaim = null;
+        _joinedFeedback = null;
+        _view = RoomView.Joined;
+    }
+
+    private async Task OpenSelfJoinAsync()
+    {
+        _showSelfJoin = true;
+        _selfJoinError = null;
+        await Task.Yield();
+        await _selfJoinInput.FocusAsync();
+    }
+
+    private async Task HandleSelfJoinAsync()
+    {
+        _selfJoinError = null;
+        var name = _selfJoinName.Trim();
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            _selfJoinError = "Введите имя.";
+            await _selfJoinInput.FocusAsync();
+            return;
+        }
+
+        if (_participants.Any(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            _selfJoinError = $"Участник «{name}» уже есть в комнате.";
+            await _selfJoinInput.FocusAsync();
+            return;
+        }
+
+        // TODO: Replace with POST /api/rooms/{InviteCode}/participants/join
+        var created = new MockParticipant(Guid.CreateVersion7(), name, Role: 0, IsClaimed: true);
+        _participants.Add(created);
+        _currentParticipant = created;
+        _selfJoinName = string.Empty;
+        _showSelfJoin = false;
+        _joinedFeedback = null;
+        _view = RoomView.Joined;
+    }
+
+    private void GenerateMockPairCode()
+    {
+        // TODO: Replace with POST /api/rooms/{InviteCode}/me/pair-code
+        _generatedPairCode = Random.Shared.Next(0, 1_000_000).ToString("D6");
+        _generatedPairExpiresAt = DateTimeOffset.UtcNow.AddMinutes(5);
+        _pairCodeInvalidated = false;
+        _pairAttempts = 0;
+        _joinedFeedback = null;
+    }
+
+    private void HandleUnbindDevice()
+    {
+        if (_currentParticipant is null)
+        {
+            return;
+        }
+
+        // TODO: Replace with DELETE /api/rooms/{InviteCode}/me/device
+        if (_currentParticipant.Role == 1 && _participants.Count(p => p.Role == 1 && p.IsClaimed) <= 1)
+        {
+            _joinedFeedbackIsError = true;
+            _joinedFeedback = "Нельзя отвязать единственное устройство последнего админа.";
+            return;
+        }
+
+        var idx = _participants.FindIndex(p => p.Id == _currentParticipant.Id);
+        if (idx >= 0)
+        {
+            _participants[idx] = _participants[idx] with { IsClaimed = false };
+        }
+
+        _currentParticipant = null;
+        _generatedPairCode = null;
+        _joinedFeedback = null;
+        _view = (_demoHasPassword && !_passwordVerified)
+            ? RoomView.PasswordRequired
+            : RoomView.SelectParticipant;
+    }
+
+    private void ResetTransientErrors()
+    {
+        _passwordError = null;
+        _pairError = null;
+        _selfJoinError = null;
+        _selectError = null;
+        _joinedFeedback = null;
+        _pendingClaim = null;
+    }
+
+    private async Task ToggleDemoPassword()
+    {
+        _demoHasPassword = !_demoHasPassword;
+        _passwordVerified = false;
+        _passwordAttempts = 0;
+        _passwordRateLimited = false;
+        _currentParticipant = null;
+        _forceNotFound = false;
+        await LoadRoomAsync();
+    }
+
+    private void ToggleDemoSelfJoin()
+    {
+        _allowSelfJoin = !_allowSelfJoin;
+        _showSelfJoin = false;
+    }
+
+    private async Task ToggleDemoNotFound()
+    {
+        _forceNotFound = !_forceNotFound;
+        await LoadRoomAsync();
+    }
+}

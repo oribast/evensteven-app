@@ -336,7 +336,8 @@
 
     private void HandleJoinRoom()
     {
-        if (string.IsNullOrWhiteSpace(_inviteCode) || _inviteCode.Trim().Length < 10)
+        var code = _inviteCode.Trim();
+        if (string.IsNullOrWhiteSpace(code) || code.Length < 10)
         {
             _isActionError = true;
             _actionFeedback = "Введите 10-символьный код приглашения.";
@@ -344,7 +345,8 @@
         }
 
         _isActionError = false;
-        _actionFeedback = $"Вход в комнату {_inviteCode.Trim()} заработает после подключения API.";
+        _actionFeedback = null;
+        NavigationManager.NavigateTo($"/r/{Uri.EscapeDataString(code)}");
     }
 
     private void ApplyPreset(long kopecks, int count)
