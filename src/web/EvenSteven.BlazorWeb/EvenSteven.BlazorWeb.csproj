@@ -9,16 +9,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Remove="wwwroot\local-storage.js" />
-    <Content Remove="wwwroot\theme.js" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <None Include="wwwroot\theme.js" />
-    <None Include="wwwroot\local-storage.js" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" PrivateAssets="all" />
   </ItemGroup>

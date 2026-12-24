@@ -1,10 +1,12 @@
 @page "/"
 @layout LandingLayout
 @using System.Globalization
+@using EvenSteven.BlazorWeb.Services
+@inject ThemeToggler ThemeToggler
 
 <PageTitle>EvenSteven - учёт общих трат</PageTitle>
 
-<div class="es-page es-page--landing @(_isLightTheme ? "theme-light" : "")">
+<div class="es-page es-page--landing">
     <div class="es-grain" aria-hidden="true"></div>
     <div class="es-glow es-glow--top" aria-hidden="true"></div>
     <div class="es-glow es-glow--right" aria-hidden="true"></div>
@@ -27,7 +29,8 @@
                         aria-label="Переключить тему"
                         title="Переключить тему"
                         @onclick="ToggleTheme">
-                    @(_isLightTheme ? "☾" : "☀")
+                    <span class="es-theme-icon-dark" aria-hidden="true">☀</span>
+                    <span class="es-theme-icon-light" aria-hidden="true">☾</span>
                 </button>
                 <a href="#launch" class="es-btn es-btn--sm">
                     <span>Создать комнату</span>
@@ -40,7 +43,8 @@
                         class="es-theme-btn"
                         aria-label="Переключить тему"
                         @onclick="ToggleTheme">
-                    @(_isLightTheme ? "☾" : "☀")
+                    <span class="es-theme-icon-dark" aria-hidden="true">☀</span>
+                    <span class="es-theme-icon-light" aria-hidden="true">☾</span>
                 </button>
                 <button type="button"
                         class="es-burger"
@@ -305,8 +309,6 @@
     private static readonly string[] SampleNames = ["Аня", "Максим", "Дима", "Катя", "Илья", "Лена"];
     private static readonly CultureInfo RuCulture = CultureInfo.GetCultureInfo("ru-RU");
 
-    // TODO: Extract theme state to ThemeService with localStorage key 'color-theme' (default: 'light')
-    private bool _isLightTheme = true;
     private bool _mobileMenuOpen;
     private string _activeTab = "create";
     private string _roomTitle = string.Empty;
@@ -317,7 +319,7 @@
     private long _amountCents = 245000;
     private int _participantCount = 3;
 
-    private void ToggleTheme() => _isLightTheme = !_isLightTheme;
+    private Task ToggleTheme() => ThemeToggler.ToggleThemeAsync();
 
     private void ToggleMobileMenu() => _mobileMenuOpen = !_mobileMenuOpen;
 

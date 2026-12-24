@@ -30,9 +30,7 @@
     --danger-border: rgba(239, 68, 68, 0.45);
 }
 
-:root:has(.theme-light),
-.theme-light,
-[data-theme="light"]:not(:has(.es-page:not(.theme-light))) {
+[data-theme="light"] {
     --bg: #f6f5f0;
     --surface: #ffffff;
     --surface-2: #eceae2;
@@ -241,6 +239,18 @@ h1:focus {
 .es-theme-btn:hover {
     transform: translateY(-1px);
     border-color: var(--accent-text);
+}
+
+.es-theme-icon-light {
+    display: none;
+}
+
+[data-theme="light"] .es-theme-icon-dark {
+    display: none;
+}
+
+[data-theme="light"] .es-theme-icon-light {
+    display: inline;
 }
 
 .es-burger {

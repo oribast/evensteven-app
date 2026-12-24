@@ -10,7 +10,7 @@ namespace EvenSteven.BlazorWeb.Services
 
         public event Action? OnThemeChanged;
 
-        public async Task ToggleThemeAsync()
+        public async Task<string> ToggleThemeAsync()
         {
             string currentValue = await GetCurrentThemeAsync();
 
@@ -21,15 +21,17 @@ namespace EvenSteven.BlazorWeb.Services
                 _ => LightColorThemeTag
             };
 
-            await localStorage.SetItem(ThemeColorTag, newValue);
+            await localStorage.SetItemAsync(ThemeColorTag, newValue);
             await jsRuntime.InvokeVoidAsync("ThemeActions.applyTheme", newValue);
 
             OnThemeChanged?.Invoke();
+
+            return newValue;
         }
 
         public async Task<string> GetCurrentThemeAsync()
         {
-            var storedValue = await localStorage.GetItem(ThemeColorTag);
+            var storedValue = await localStorage.GetItemAsync(ThemeColorTag);
 
             return storedValue is DarkColorThemeTag ? DarkColorThemeTag : LightColorThemeTag;
         }
