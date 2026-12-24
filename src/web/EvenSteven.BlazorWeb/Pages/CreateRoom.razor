@@ -1,0 +1,309 @@
+@page "/create"
+@layout FocusLayout
+
+<PageTitle>Создать комнату - EvenSteven</PageTitle>
+
+<div class="es-focus-card es-create-card">
+            <div class="es-create-head">
+                <span class="es-mono es-create-kicker">НОВАЯ КОМНАТА</span>
+                <h1 class="es-create-title">Создать комнату</h1>
+                <p class="es-create-lead">
+                    После создания получите ссылку для друзей.
+                </p>
+            </div>
+
+            <div class="es-card es-create-surface">
+                <form class="es-create-form" @onsubmit="HandleSubmit" @onsubmit:preventDefault novalidate>
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-6">
+                            <div class="es-field">
+                                <label class="es-label es-mono" for="room-title">НАЗВАНИЕ КОМНАТЫ *</label>
+                                <input id="room-title"
+                                       @ref="_titleInput"
+                                       type="text"
+                                       class="es-input w-100 @(_titleError is not null ? "es-input--error" : "")"
+                                       placeholder="Поездка в Сочи, Ужин"
+                                       maxlength="200"
+                                       autocomplete="off"
+                                       aria-invalid="@(_titleError is not null)"
+                                       @bind="_roomTitle"
+                                       @bind:event="oninput"
+                                       @bind:after="ClearTitleError" />
+                                @if (_titleError is not null)
+                                {
+                                    <div class="es-field-error es-mono">@_titleError</div>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-sm-6">
+                            <div class="es-field">
+                                <label class="es-label es-mono" for="creator-name">ВАШЕ ИМЯ *</label>
+                                <input id="creator-name"
+                                       @ref="_creatorInput"
+                                       type="text"
+                                       class="es-input w-100 @(_creatorError is not null ? "es-input--error" : "")"
+                                       placeholder="Например, Алексей"
+                                       maxlength="100"
+                                       autocomplete="given-name"
+                                       aria-invalid="@(_creatorError is not null)"
+                                       @bind="_creatorName"
+                                       @bind:event="oninput"
+                                       @bind:after="ClearCreatorError" />
+                                @if (_creatorError is not null)
+                                {
+                                    <div class="es-field-error es-mono">@_creatorError</div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="es-field">
+                        <label class="es-label es-mono" for="participant-input">
+                            УЧАСТНИКИ <span class="es-label-opt">(необязательно)</span>
+                        </label>
+                        <div class="d-flex flex-column flex-sm-row gap-2">
+                            <input id="participant-input"
+                                   @ref="_participantInput"
+                                   type="text"
+                                   class="es-input flex-grow-1 @(_participantError is not null ? "es-input--error" : "")"
+                                   placeholder="Имя участника"
+                                   maxlength="100"
+                                   autocomplete="off"
+                                   aria-invalid="@(_participantError is not null)"
+                                   @bind="_newParticipantName"
+                                   @bind:event="oninput"
+                                   @bind:after="ClearParticipantError"
+                                   @onkeydown="HandleParticipantKeyDown" />
+                            <button type="button"
+                                    class="es-btn es-add-btn"
+                                    @onclick="AddParticipantAsync">
+                                + Добавить
+                            </button>
+                        </div>
+
+                        @if (_participantError is not null)
+                        {
+                            <div class="es-field-error es-mono">@_participantError</div>
+                        }
+
+                        @if (_initialParticipants.Count > 0)
+                        {
+                            <div class="es-participant-list" aria-label="Добавленные участники">
+                                @for (int i = 0; i < _initialParticipants.Count; i++)
+                                {
+                                    var index = i;
+                                    var participant = _initialParticipants[index];
+                                    <span class="es-participant-tag">
+                                        <span class="es-avatar es-mono">@participant[..1].ToUpperInvariant()</span>
+                                        <span class="es-participant-name">@participant</span>
+                                        <button type="button"
+                                                class="es-tag-remove"
+                                                aria-label="Удалить @participant"
+                                                @onclick="() => RemoveParticipant(index)">
+                                            ×
+                                        </button>
+                                    </span>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="es-field-hint">Можно добавить сейчас или позже внутри комнаты.</p>
+                        }
+                    </div>
+
+                    <div class="es-field">
+                        <label class="es-label es-mono" for="room-password">
+                            ПАРОЛЬ КОМНАТЫ <span class="es-label-opt">(необязательно)</span>
+                        </label>
+                        <div class="es-password-wrap">
+                            <input id="room-password"
+                                   type="@(_showPassword ? "text" : "password")"
+                                   class="es-input w-100 es-password-input"
+                                   placeholder="Введите пароль"
+                                   autocomplete="new-password"
+                                   @bind="_password" />
+                            <button type="button"
+                                    class="es-password-toggle es-mono"
+                                    aria-label="@(_showPassword ? "Скрыть пароль" : "Показать пароль")"
+                                    @onclick="TogglePasswordVisibility">
+                                @(_showPassword ? "Скрыть" : "Показать")
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="es-btn es-btn--primary es-btn--lg w-100 es-create-submit">
+                        <span>Создать комнату</span>
+                        <span class="es-arrow">→</span>
+                    </button>
+
+                    @if (!string.IsNullOrEmpty(_feedback))
+                    {
+                        <div class="es-feedback es-mono" role="status">
+                            @_feedback
+                        </div>
+                    }
+        </form>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "title")]
+    public string? InitialTitle { get; set; }
+
+    private ElementReference _titleInput;
+    private ElementReference _creatorInput;
+    private ElementReference _participantInput;
+
+    private bool _titleInitialized;
+    private string _roomTitle = string.Empty;
+    private string _creatorName = string.Empty;
+    private string _newParticipantName = string.Empty;
+    private string? _titleError;
+    private string? _creatorError;
+    private string? _participantError;
+    private readonly List<string> _initialParticipants = [];
+    private string _password = string.Empty;
+    private bool _showPassword;
+    private string? _feedback;
+
+    protected override void OnParametersSet()
+    {
+        if (!_titleInitialized)
+        {
+            _titleInitialized = true;
+            if (!string.IsNullOrWhiteSpace(InitialTitle))
+            {
+                _roomTitle = InitialTitle.Trim();
+            }
+        }
+    }
+
+    private void TogglePasswordVisibility() => _showPassword = !_showPassword;
+
+    private void ClearTitleError() => _titleError = null;
+    private void ClearCreatorError() => _creatorError = null;
+    private void ClearParticipantError() => _participantError = null;
+
+    private async Task HandleParticipantKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await AddParticipantAsync();
+        }
+    }
+
+    private async Task<bool> AddParticipantAsync()
+    {
+        _participantError = null;
+        var name = _newParticipantName.Trim();
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return true;
+        }
+
+        if (name.Length > 100)
+        {
+            _participantError = "Не длиннее 100 символов.";
+            await _participantInput.FocusAsync();
+            return false;
+        }
+
+        if (string.Equals(name, _creatorName.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            _participantError = "Вы уже указаны как создатель комнаты.";
+            await _participantInput.FocusAsync();
+            return false;
+        }
+
+        if (_initialParticipants.Any(p => string.Equals(p, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            _participantError = $"«{name}» уже в списке.";
+            await _participantInput.FocusAsync();
+            return false;
+        }
+
+        _initialParticipants.Add(name);
+        _newParticipantName = string.Empty;
+        return true;
+    }
+
+    private void RemoveParticipant(int index)
+    {
+        if (index >= 0 && index < _initialParticipants.Count)
+        {
+            _initialParticipants.RemoveAt(index);
+            if (_creatorError is not null &&
+                !_initialParticipants.Any(p => string.Equals(p, _creatorName.Trim(), StringComparison.OrdinalIgnoreCase)))
+            {
+                _creatorError = null;
+            }
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        _feedback = null;
+        _titleError = null;
+        _creatorError = null;
+        _participantError = null;
+
+        var title = _roomTitle.Trim();
+        var creator = _creatorName.Trim();
+        ElementReference? firstInvalid = null;
+
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            _titleError = "Введите название комнаты.";
+            firstInvalid ??= _titleInput;
+        }
+
+        if (string.IsNullOrWhiteSpace(creator))
+        {
+            _creatorError = "Введите ваше имя.";
+            firstInvalid ??= _creatorInput;
+        }
+        else if (_initialParticipants.Any(p => string.Equals(p, creator, StringComparison.OrdinalIgnoreCase)))
+        {
+            _creatorError = "Это имя уже добавлено в список участников.";
+            firstInvalid ??= _creatorInput;
+        }
+
+        if (!string.IsNullOrWhiteSpace(_newParticipantName))
+        {
+            var name = _newParticipantName.Trim();
+            if (name.Length > 100)
+            {
+                _participantError = "Не длиннее 100 символов.";
+                firstInvalid ??= _participantInput;
+            }
+            else if (string.Equals(name, creator, StringComparison.OrdinalIgnoreCase))
+            {
+                _participantError = "Вы уже указаны как создатель комнаты.";
+                firstInvalid ??= _participantInput;
+            }
+            else if (_initialParticipants.Any(p => string.Equals(p, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                _participantError = $"«{name}» уже в списке.";
+                firstInvalid ??= _participantInput;
+            }
+            else if (firstInvalid is null)
+            {
+                _initialParticipants.Add(name);
+                _newParticipantName = string.Empty;
+            }
+        }
+
+        if (firstInvalid is not null)
+        {
+            await firstInvalid.Value.FocusAsync();
+            return;
+        }
+
+        var total = _initialParticipants.Count + 1;
+        var pwdText = string.IsNullOrEmpty(_password) ? "без пароля" : "с паролем";
+        _feedback = $"Комната «{title}» ({total} уч., {pwdText}) готова к созданию после подключения API.";
+    }
+}

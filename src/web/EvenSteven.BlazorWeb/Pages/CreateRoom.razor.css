@@ -1,0 +1,165 @@
+.es-create-card {
+    max-width: 560px;
+}
+
+.es-create-head {
+    text-align: center;
+    margin-bottom: 1rem;
+}
+
+.es-create-kicker {
+    display: inline-block;
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    color: var(--accent-text);
+    margin-bottom: 0.35rem;
+}
+
+.es-create-title {
+    font-size: clamp(1.5rem, 3.2vw, 2rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    margin: 0 0 0.4rem;
+}
+
+.es-create-lead {
+    color: var(--muted);
+    font-size: 0.88rem;
+    line-height: 1.45;
+    margin: 0 auto;
+    max-width: 42ch;
+}
+
+.es-create-surface {
+    box-shadow: var(--card-shadow);
+}
+
+.es-create-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.es-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.es-label {
+    font-size: 0.67rem;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.es-label-opt {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 400;
+    opacity: 0.85;
+}
+
+.es-field-hint {
+    margin: 0;
+    font-size: 0.74rem;
+    color: var(--muted);
+}
+
+.es-field-error {
+    font-size: 0.72rem;
+    color: var(--danger);
+    line-height: 1.3;
+}
+
+.es-add-btn {
+    min-height: 41px;
+    padding-inline: 1rem;
+    flex-shrink: 0;
+}
+
+@media (max-width: 575.98px) {
+    .es-add-btn {
+        min-height: 44px;
+    }
+}
+
+.es-participant-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.15rem;
+}
+
+.es-participant-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.22rem 0.35rem 0.22rem 0.25rem;
+    border-radius: 999px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    font-size: 0.82rem;
+    max-width: 100%;
+}
+
+.es-participant-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.es-tag-remove {
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.es-tag-remove:hover {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.es-password-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.es-password-input {
+    padding-right: 5rem;
+}
+
+.es-password-toggle {
+    position: absolute;
+    right: 0.45rem;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+    padding: 0.32rem 0.5rem;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.es-password-toggle:hover {
+    color: var(--ink);
+    background: var(--surface-2);
+}
+
+.es-create-submit {
+    margin-top: 0.25rem;
+}

@@ -1,8 +1,7 @@
 @page "/"
 @layout LandingLayout
 @using System.Globalization
-@using EvenSteven.BlazorWeb.Services
-@inject ThemeToggler ThemeToggler
+@inject NavigationManager NavigationManager
 
 <PageTitle>EvenSteven - учёт общих трат</PageTitle>
 
@@ -24,28 +23,15 @@
             </nav>
 
             <div class="es-nav-actions d-none d-lg-flex align-items-center gap-3">
-                <button type="button"
-                        class="es-theme-btn"
-                        aria-label="Переключить тему"
-                        title="Переключить тему"
-                        @onclick="ToggleTheme">
-                    <span class="es-theme-icon-dark" aria-hidden="true">☀</span>
-                    <span class="es-theme-icon-light" aria-hidden="true">☾</span>
-                </button>
-                <a href="#launch" class="es-btn es-btn--sm">
+                <ThemeToggleButton />
+                <button type="button" class="es-btn es-btn--sm" @onclick="GoToCreateRoom">
                     <span>Создать комнату</span>
                     <span class="es-arrow">↗</span>
-                </a>
+                </button>
             </div>
 
             <div class="d-flex d-lg-none align-items-center gap-2">
-                <button type="button"
-                        class="es-theme-btn"
-                        aria-label="Переключить тему"
-                        @onclick="ToggleTheme">
-                    <span class="es-theme-icon-dark" aria-hidden="true">☀</span>
-                    <span class="es-theme-icon-light" aria-hidden="true">☾</span>
-                </button>
+                <ThemeToggleButton />
                 <button type="button"
                         class="es-burger"
                         aria-label="Открыть меню"
@@ -63,10 +49,10 @@
                 <div class="container-xl d-flex flex-column gap-3 py-3">
                     <a href="#features" @onclick="CloseMobileMenu">Что умеет</a>
                     <a href="#workflow" @onclick="CloseMobileMenu">Как работает</a>
-                    <a href="#launch" class="es-btn es-btn--primary w-100" @onclick="CloseMobileMenu">
+                    <button type="button" class="es-btn es-btn--primary w-100" @onclick="GoToCreateRoomFromMobileMenu">
                         <span>Создать комнату</span>
                         <span class="es-arrow">↗</span>
-                    </a>
+                    </button>
                 </div>
             </div>
         }
@@ -112,7 +98,8 @@
                                            class="es-input flex-grow-1"
                                            placeholder="Поездка в Сочи, Ужин, Квартира"
                                            maxlength="60"
-                                           @bind="_roomTitle" />
+                                           @bind="_roomTitle"
+                                           @bind:event="oninput" />
                                     <button type="submit" class="es-btn es-btn--primary es-launch-submit">
                                         <span>Создать</span>
                                         <span class="es-arrow">→</span>
@@ -319,8 +306,6 @@
     private long _amountCents = 245000;
     private int _participantCount = 3;
 
-    private Task ToggleTheme() => ThemeToggler.ToggleThemeAsync();
-
     private void ToggleMobileMenu() => _mobileMenuOpen = !_mobileMenuOpen;
 
     private void CloseMobileMenu() => _mobileMenuOpen = false;
@@ -332,12 +317,22 @@
         _isActionError = false;
     }
 
-    private void HandleCreateRoom()
+    private void GoToCreateRoom()
     {
-        var title = string.IsNullOrWhiteSpace(_roomTitle) ? "Без названия" : _roomTitle.Trim();
-        _isActionError = false;
-        _actionFeedback = $"Комната «{title}» готова к созданию, как только подключим API.";
+        var title = _roomTitle.Trim();
+        var url = string.IsNullOrEmpty(title)
+            ? "/create"
+            : $"/create?title={Uri.EscapeDataString(title)}";
+        NavigationManager.NavigateTo(url);
     }
+
+    private void GoToCreateRoomFromMobileMenu()
+    {
+        _mobileMenuOpen = false;
+        GoToCreateRoom();
+    }
+
+    private void HandleCreateRoom() => GoToCreateRoom();
 
     private void HandleJoinRoom()
     {

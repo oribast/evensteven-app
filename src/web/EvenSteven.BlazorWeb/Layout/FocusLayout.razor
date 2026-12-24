@@ -1,0 +1,34 @@
+@inherits LayoutComponentBase
+
+<div class="es-page es-page--focus">
+    <div class="es-grain" aria-hidden="true"></div>
+    <div class="es-glow es-glow--top" aria-hidden="true"></div>
+    <div class="es-glow es-glow--right" aria-hidden="true"></div>
+
+    <header class="es-nav fixed-top">
+        <div class="container-xl d-flex align-items-center justify-content-between gap-3">
+            <a href="/" class="es-brand">
+                <span>EVENSTEVEN</span>
+            </a>
+
+            <div class="d-flex align-items-center gap-2 gap-sm-3">
+                <a href="/" class="es-btn es-btn--sm">
+                    <span aria-hidden="true">←</span>
+                    <span class="d-none d-sm-inline">На главную</span>
+                </a>
+                <ThemeToggleButton />
+            </div>
+        </div>
+    </header>
+
+    <main class="es-main">
+        @Body
+    </main>
+
+    <footer class="es-footer es-mono">
+        <div class="container-xl d-flex justify-content-between gap-2">
+            <span>EVENSTEVEN</span>
+            <span>2026</span>
+        </div>
+    </footer>
+</div>

@@ -1,0 +1,15 @@
+@using EvenSteven.BlazorWeb.Services
+@inject ThemeToggler ThemeToggler
+
+<button type="button"
+        class="es-theme-btn"
+        aria-label="Переключить тему"
+        title="Переключить тему"
+        @onclick="ToggleTheme">
+    <span class="es-theme-icon-dark" aria-hidden="true">☀</span>
+    <span class="es-theme-icon-light" aria-hidden="true">☾</span>
+</button>
+
+@code {
+    private Task ToggleTheme() => ThemeToggler.ToggleThemeAsync();
+}
