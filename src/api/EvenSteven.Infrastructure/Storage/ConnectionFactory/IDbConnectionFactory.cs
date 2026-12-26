@@ -1,10 +1,9 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 
-namespace EvenSteven.Infrastructure.Storage.ConnectionFactory
+namespace EvenSteven.Infrastructure.Storage.ConnectionFactory;
+
+public interface IDbConnectionFactory
 {
-    public interface IDbConnectionFactory
-    {
-        DbConnection CreateConnection();
-        Task<DbConnection> CreateOpenedConnectionAsync(CancellationToken ct);
-    }
+    DbConnection CreateConnection();
+    Task<DbConnection> CreateOpenedConnectionAsync(CancellationToken ct);
 }

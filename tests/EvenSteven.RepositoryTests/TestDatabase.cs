@@ -1,96 +1,98 @@
 using Dapper;
+
 using EvenSteven.Infrastructure.Storage.Migrations;
 using EvenSteven.Infrastructure.Storage.TypeHandlers;
+
 using FluentMigrator.Runner;
+
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace EvenSteven.RepositoryTests
+namespace EvenSteven.RepositoryTests;
+
+public class TestDatabase(string dbPath, string connectionString) : IAsyncDisposable
 {
-    public class TestDatabase(string dbPath, string connectionString) : IAsyncDisposable
+    public string DbPath { get; } = dbPath;
+    public string ConnectionString { get; } = connectionString;
+
+    public static TestDatabase Create()
     {
-        public string DbPath { get; } = dbPath;
-        public string ConnectionString { get; } = connectionString;
+        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        string projectRoot = Path.GetFullPath(Path.Combine(baseDir, "../../../"));
+        string folderPath = Path.Combine(projectRoot, "Test Databases");
 
-        public static TestDatabase Create()
+        Directory.CreateDirectory(folderPath);
+
+        string databaseFileName = $"test_{Guid.NewGuid():N}.sqlite";
+        string fullDatabasePath = Path.Combine(folderPath, databaseFileName);
+
+        var testConnectionString = new SqliteConnectionStringBuilder
         {
-            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            string projectRoot = Path.GetFullPath(Path.Combine(baseDir, "../../../"));
-            string folderPath = Path.Combine(projectRoot, "Test Databases");
+            DataSource = fullDatabasePath,
+            ForeignKeys = true
+        }.ConnectionString;
 
-            Directory.CreateDirectory(folderPath);
+        RunMigration(testConnectionString);
 
-            string databaseFileName = $"test_{Guid.NewGuid():N}.sqlite";
-            string fullDatabasePath = Path.Combine(folderPath, databaseFileName);
+        return new TestDatabase(fullDatabasePath, testConnectionString);
+    }
 
-            var testConnectionString = new SqliteConnectionStringBuilder
-            {
-                DataSource = fullDatabasePath,
-                ForeignKeys = true
-            }.ConnectionString;
+    public async Task ResetAsync()
+    {
+        await using var connection = new SqliteConnection(ConnectionString);
+        await connection.OpenAsync();
 
-            RunMigration(testConnectionString);
+        await connection.ExecuteAsync("PRAGMA foreign_keys = OFF;");
 
-            return new TestDatabase(fullDatabasePath, testConnectionString);
+        var tables = (await connection.QueryAsync<string>(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('sqlite_sequence', 'VersionInfo');")).ToList();
+
+        foreach (var table in tables)
+        {
+            await connection.ExecuteAsync($"DELETE FROM {table};");
         }
 
-        public async Task ResetAsync()
+        await connection.ExecuteAsync("PRAGMA foreign_keys = ON;");
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        SqliteConnection.ClearAllPools();
+
+        if (File.Exists(DbPath))
         {
-            await using var connection = new SqliteConnection(ConnectionString);
-            await connection.OpenAsync();
-
-            await connection.ExecuteAsync("PRAGMA foreign_keys = OFF;");
-
-            var tables = (await connection.QueryAsync<string>(
-                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('sqlite_sequence', 'VersionInfo');")).ToList();
-
-            foreach (var table in tables)
+            try
             {
-                await connection.ExecuteAsync($"DELETE FROM {table};");
+                File.Delete(DbPath);
             }
-
-            await connection.ExecuteAsync("PRAGMA foreign_keys = ON;");
-        }
-
-        public ValueTask DisposeAsync()
-        {
-            SqliteConnection.ClearAllPools();
-
-            if (File.Exists(DbPath))
+            catch
             {
-                try
-                {
-                    File.Delete(DbPath);
-                }
-                catch
-                {
-                    // ignored
-                }
+                // ignored
             }
-
-            GC.SuppressFinalize(this);
-            return ValueTask.CompletedTask;
         }
 
-        private static void RunMigration(string connectionString)
-        {
-            var serviceProvider = CreateServices(connectionString);
+        GC.SuppressFinalize(this);
+        return ValueTask.CompletedTask;
+    }
 
-            using var scope = serviceProvider.CreateScope();
-            var runner = scope.ServiceProvider.GetRequiredService<IMigrationRunner>();
-            runner.MigrateUp();
-        }
+    private static void RunMigration(string connectionString)
+    {
+        var serviceProvider = CreateServices(connectionString);
 
-        private static ServiceProvider CreateServices(string connectionString)
-        {
-            return new ServiceCollection()
-                .RegisterSqliteTypeHandlers()
-                .AddFluentMigratorCore()
-                .ConfigureRunner(rb => rb
-                    .AddSQLite()
-                    .WithGlobalConnectionString(connectionString)
-                    .ScanIn(typeof(MigrationAssemblyMarker).Assembly).For.Migrations())
-                .BuildServiceProvider(false);
-        }
+        using var scope = serviceProvider.CreateScope();
+        var runner = scope.ServiceProvider.GetRequiredService<IMigrationRunner>();
+        runner.MigrateUp();
+    }
+
+    private static ServiceProvider CreateServices(string connectionString)
+    {
+        return new ServiceCollection()
+            .RegisterSqliteTypeHandlers()
+            .AddFluentMigratorCore()
+            .ConfigureRunner(rb => rb
+                .AddSQLite()
+                .WithGlobalConnectionString(connectionString)
+                .ScanIn(typeof(MigrationAssemblyMarker).Assembly).For.Migrations())
+            .BuildServiceProvider(false);
     }
 }

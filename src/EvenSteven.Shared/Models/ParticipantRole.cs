@@ -1,8 +1,7 @@
-namespace EvenSteven.Shared.Models
+namespace EvenSteven.Shared.Models;
+
+public enum ParticipantRole : short
 {
-    public enum ParticipantRole : short
-    {
-        Member = 0,
-        Admin = 1
-    }
+    Member = 0,
+    Admin = 1
 }
