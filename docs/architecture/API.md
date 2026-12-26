@@ -75,19 +75,19 @@
 }
 ```
 
-### `GET /api/rooms/{inviteCode}`
+### `GET /api/rooms/{{inviteCode}}`
 Универсальная точка входа для экрана `/r/{inviteCode}`. Ответ зависит от состояния текущего браузера:
 - **Браузер не привязан и комната запаролена (нет валидного JWT-пропуска):** возвращает `state: "PasswordRequired"` и `hasPassword: true` - список имён и траты **не отдаются**.
 - **Браузер не привязан, пароля нет (или пропуск есть):** возвращает `state: "SelectParticipant"`, `allowSelfJoin` и список участников `{ id, name, isClaimed }` для экрана «Кто вы?».
 - **Браузер привязан:** возвращает `state: "Joined"`, данные комнаты (`title`, `hasPassword`, `allowSelfJoin`, `version`), `myParticipantId`, `role` и список участников (включая `isDeleted: true`, если они участвуют в истории).
 
-### `POST /api/rooms/{inviteCode}/verify-password`
+### `POST /api/rooms/{{inviteCode}}/verify-password`
 Проверяет пароль комнаты для нового браузера и выдаёт подписанный JWT-пропуск (TTL ~15 минут, привязан к `RoomId`). Защищён rate-limit (5 попыток, затем временная блокировка).
 
 - **Тело:** `{ "password": "..." }`
 - **Ответ:** `204 No Content` (передаёт пропуск) или `401 INVALID_PASSWORD` / `429 RATE_LIMITED`.
 
-### `PATCH /api/rooms/{inviteCode}/password` *(только `Admin` или `Owner`)*
+### `PATCH /api/rooms/{{inviteCode}}/password` *(только `Admin` или `Owner`)*
 Устанавливает, меняет или снимает (`null`) пароль комнаты. Существующие привязанные устройства продолжают работать.
 
 - **Тело:** `{ "password": "new-password" }` или `{ "password": null }`
@@ -97,31 +97,31 @@
 
 ## 4. Участники и устройства
 
-### `POST /api/rooms/{inviteCode}/participants` *(только `Admin` или `Owner`)*
+### `POST /api/rooms/{{inviteCode}}/participants` *(только `Admin` или `Owner`)*
 Добавляет новый свободный слот участника.
 
 - **Тело:** `{ "name": "Ольга", "expectedVersion": 1 }`
 - **Ответ `201 Created`:** `{ "id": "0194b8c2-1111-7000-8000-000000000013", "name": "Ольга", "version": 2 }`.
 
-### `POST /api/rooms/{inviteCode}/participants/join` *(новый браузер, только если включено `AllowSelfJoin`)*
+### `POST /api/rooms/{{inviteCode}}/participants/join` *(новый браузер, только если включено `AllowSelfJoin`)*
 Самодобавление через кнопку «+ Меня нет в списке»: создаёт участника с ролью `0` (`Member`) и **сразу привязывает** текущий браузер. Требует JWT-пропуск, если у комнаты задан пароль.
 
 - **Тело:** `{ "name": "Ольга", "expectedVersion": 1 }`
 - **Ответ `201 Created`:** `{ "myParticipantId": "0194b8c2-1111-7000-8000-000000000013", "role": 0, "version": 2 }`.
 - **Ошибки:** `403 SELF_JOIN_DISABLED`, `401 PASSWORD_REQUIRED`, `409 VERSION_CONFLICT`.
 
-### `PATCH /api/rooms/{inviteCode}/participants/{participantId}` *(только `Admin` или `Owner`)*
+### `PATCH /api/rooms/{{inviteCode}}/participants/{{participantId}}` *(только `Admin` или `Owner`)*
 Переименовывает участника.
 
 - **Тело:** `{ "name": "Ольга Иванова", "expectedVersion": 2 }`
 - **Ответ `200 OK`:** `{ "id": "0194b8c2-1111-7000-8000-000000000013", "name": "Ольга Иванова", "version": 3 }`.
 
-### `POST /api/rooms/{inviteCode}/participants/{participantId}/claim`
+### `POST /api/rooms/{inviteCode}/participants/{{participantId}}/claim`
 Привязывает текущий браузер к свободному слоту (требует JWT-пропуск, если у комнаты задан пароль). Проверка, что у слота ещё нет устройств, выполняется внутри транзакции.
 
 - **Ответ `200 OK`:** `{ "myParticipantId": "0194b8c2-1111-7000-8000-000000000011", "role": 0, "version": 2 }` (при гонке - `409 SLOT_TAKEN`).
 
-### `DELETE /api/rooms/{inviteCode}/participants/{participantId}` *(только `Admin` или `Owner`)*
+### `DELETE /api/rooms/{{inviteCode}}/participants/{participantId}` *(только `Admin` или `Owner`)*
 Удаляет участника:
 - если у участника **нет** истории в тратах/долях - **физическое** удаление;
 - если история **есть** - **мягкое** удаление (`IsDeleted = true`).
@@ -129,15 +129,15 @@
 - **Query:** `?expectedVersion=2`
 - **Ответ `200 OK`:** `{ "version": 3 }`.
 
-### `POST /api/rooms/{inviteCode}/participants/{participantId}/reset-access` *(только `Admin` или `Owner`)*
+### `POST /api/rooms/{{inviteCode}}/participants/{{participantId}}/reset-access` *(только `Admin` или `Owner`)*
 Отвязывает **все** устройства участника и очищает активный `PairCode`. Слот снова становится свободным.
 
 - **Ответ:** `204 No Content`. *(Нельзя сбросить доступ `Owner` — `403 ACTION_FORBIDDEN` или `409 OWNER_CANNOT_LEAVE`.)*
 
-### `PATCH /api/rooms/{inviteCode}/participants/{participantId}/role` *(только `Admin` или `Owner`)*
+### `PATCH /api/rooms/{{inviteCode}}/participants/{{participantId}}/role` *(только `Admin` или `Owner`)*
 Меняет роль (`0` или `1`). Роль `Owner` (`2`) менять нельзя (`403 ACTION_FORBIDDEN`).
 
-### `POST /api/rooms/{inviteCode}/me/pair-code` *(привязанное устройство)*
+### `POST /api/rooms/{{inviteCode}}/me/pair-code` *(привязанное устройство)*
 Генерирует одноразовый 6-значный код (TTL 5 минут) для привязки второго устройства. Перезаписывает предыдущий активный код этого участника.
 
 - **Ответ `200 OK`:**
@@ -148,7 +148,7 @@
 }
 ```
 
-### `POST /api/rooms/{inviteCode}/pair`
+### `POST /api/rooms/{{inviteCode}}/pair`
 Привязывает текущий браузер по 6-значному `PairCode`. **Не требует** выбора имени и **не требует** ввода пароля комнаты. Защищён rate-limit (5 попыток) и сбросом кода после 3-5 неверных попыток подряд.
 
 - **Тело:** `{ "pairCode": "482915" }`
@@ -156,7 +156,7 @@
 - **Ответ `200 OK`:** `{ "myParticipantId": "0194b8c2-1111-7000-8000-000000000010", "role": 1 }`.
 - **Ошибки:** `409 INVALID_PAIR_CODE`, `429 RATE_LIMITED`.
 
-### `DELETE /api/rooms/{inviteCode}/me/device` *(привязанное устройство)*
+### `DELETE /api/rooms/{{inviteCode}}/me/device` *(привязанное устройство)*
 Кнопка «Это не я»: отвязывает **только текущий браузер**. `Owner` не может покинуть комнату (отвязать единственное устройство) — он может только удалить комнату (`409 OWNER_CANNOT_LEAVE`).
 
 - **Ответ:** `204 No Content`.
@@ -167,10 +167,10 @@
 
 Все эндпоинты этого раздела требуют привязанное устройство (`401 DEVICE_NOT_BOUND`).
 
-### `GET /api/rooms/{inviteCode}/expenses`
+### `GET /api/rooms/{{inviteCode}}/expenses`
 Возвращает историю трат комнаты (включая отменённые с флагом `isReverted: true`). При большом числе записей поддерживает пагинацию (`?limit=50&beforeId=...`).
 
-### `POST /api/rooms/{inviteCode}/expenses`
+### `POST /api/rooms/{{inviteCode}}/expenses`
 Создаёт новую трату. Клиент передаёт уже посчитанные доли `entries` (записи со `share == 0` сохраняются как есть, см. [CALCULATIONS.md](./CALCULATIONS.md)).
 
 - **Тело запроса:**
@@ -190,13 +190,13 @@
 - **Проверки на сервере:** `amount > 0`, все участники принадлежат комнате и не удалены, нет дублей `participantId` в `entries`, `share >= 0`, `SUM(share) == amount`, `expectedVersion` совпадает. `createdById` всегда берётся из текущего устройства.
 - **Ответ `201 Created`:** созданная трата + обновлённое поле `version`.
 
-### `POST /api/rooms/{inviteCode}/expenses/{expenseId}/revert` *(доступно `Member`, `Admin`, `Owner`)*
+### `POST /api/rooms/{{inviteCode}}/expenses/{{expenseId}}/revert` *(доступно `Member`, `Admin`, `Owner`)*
 Мягко отменяет трату (`IsReverted = true`, фиксируются `revertedById` и `revertedAt`).
 
 - **Тело:** `{ "expectedVersion": 4 }`
 - **Ответ `200 OK`:** обновлённая трата + `version`.
 
-### `GET /api/rooms/{inviteCode}/balances`
+### `GET /api/rooms/{{inviteCode}}/balances`
 Возвращает текущую сводку расчётов (алгоритм из [CALCULATIONS.md](./CALCULATIONS.md)):
 
 ```json

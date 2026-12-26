@@ -1,4 +1,11 @@
 <Solution>
+  <Folder Name="/docs/" />
+  <Folder Name="/docs/architecture/">
+    <File Path="docs/architecture/ACCESS.md" />
+    <File Path="docs/architecture/API.md" />
+    <File Path="docs/architecture/CALCULATIONS.md" />
+    <File Path="docs/architecture/DATABASE.md" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/EvenSteven.Shared/EvenSteven.Shared.csproj" Id="a102c941-c0ea-46df-bcff-9a2b3d4f6572" />
   </Folder>
