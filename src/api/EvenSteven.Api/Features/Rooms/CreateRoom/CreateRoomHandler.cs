@@ -1,19 +1,22 @@
 using EvenSteven.Infrastructure.Storage.DbSession;
 using EvenSteven.Infrastructure.Storage.Repositories.Interfaces;
 using EvenSteven.Shared.Errors;
+using EvenSteven.Shared.Models;
 
 namespace EvenSteven.Api.Features.Rooms.CreateRoom;
 
-public class CreateRoomHandler(DbSession dbSession, IRoomRepository roomRepository, IParticipantRepository participantRepository)
+public class CreateRoomHandler(IDbSession dbSession, IRoomRepository roomRepository, IParticipantRepository participantRepository)
 {
     public async Task<IResult> HandleAsync(CreateRoomRequest request, CancellationToken cancellationToken)
     {
         var errors = new List<ValidationError>();
 
-        var title = request.Title.Trim();
-        var creatorName = request.CreatorName.Trim();
-        var password = request.Password?.Trim();
-        var initialParticipants = request.InitialParticipants.Select(x => x.Trim()).ToList();
+        var title = request.Title?.Trim() ?? string.Empty;
+        var creatorName = request.CreatorName?.Trim() ?? string.Empty;
+        var password = string.IsNullOrWhiteSpace(request.Password) ? null : request.Password.Trim();
+        var initialParticipants = request.InitialParticipants?
+                .Select(x => x?.Trim() ?? string.Empty)
+                .ToList() ?? [];
 
         if (title.IsWhiteSpace())
         {
@@ -35,7 +38,7 @@ public class CreateRoomHandler(DbSession dbSession, IRoomRepository roomReposito
         if (creatorName.IsWhiteSpace())
         {
             errors.Add(new ValidationError(
-                    nameof(title),
+                    nameof(creatorName),
                     "CREATOR_NAME_REQUIRED",
                     "Имя создателя комнаты обязательно"
                 ));
@@ -43,8 +46,8 @@ public class CreateRoomHandler(DbSession dbSession, IRoomRepository roomReposito
         else if (creatorName.Length > 100)
         {
             errors.Add(new ValidationError(
-                    nameof(title),
-                    "CRETOR_NAME_TOO_LONG",
+                    nameof(creatorName),
+                    "CREATOR_NAME_TOO_LONG",
                     "Имя должно быть не длиннее 100 символов"
                 ));
         }
@@ -52,7 +55,7 @@ public class CreateRoomHandler(DbSession dbSession, IRoomRepository roomReposito
         if (initialParticipants.Any(x => x.IsWhiteSpace()))
         {
             errors.Add(new ValidationError(
-                    nameof(title),
+                    nameof(initialParticipants),
                     "PARTICIPANT_NAME_REQUIRED",
                     "Имя участника обязательно"
                 ));
@@ -60,14 +63,14 @@ public class CreateRoomHandler(DbSession dbSession, IRoomRepository roomReposito
         else if (initialParticipants.Any(x => x.Length > 100))
         {
             errors.Add(new ValidationError(
-                    nameof(title),
+                    nameof(initialParticipants),
                     "PARTICIPANT_NAME_TOO_LONG",
                     "Имя должно быть не длиннее 100 символов"
                 ));
         }
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { creatorName };
-        if (!initialParticipants.All(seen.Add))
+        if (!initialParticipants.Where(x => x.Length > 0).All(seen.Add))
         {
             errors.Add(new ValidationError(
                     nameof(initialParticipants),
@@ -75,8 +78,6 @@ public class CreateRoomHandler(DbSession dbSession, IRoomRepository roomReposito
                     "Имена участников не должны совпадать"
                 ));
         }
-
-        // TODO: Add password nullability if whitespaced
 
         if (errors.Count > 0)
         {
@@ -93,15 +94,34 @@ public class CreateRoomHandler(DbSession dbSession, IRoomRepository roomReposito
 
         // TODO: Add password hashing
         var passwordHash = password;
+        Room room;
+        Participant creator;
+        try
+        {
+            await dbSession.BeginTransactionAsync(cancellationToken);
+            room = await roomRepository.CreateAsync(title, passwordHash, cancellationToken);
+            creator = await participantRepository.CreateAsync(room.Id, creatorName, ParticipantRole.Owner, cancellationToken);
+            foreach (var participantName in initialParticipants)
+            {
+                await participantRepository.CreateAsync(room.Id, participantName, cancellationToken: cancellationToken);
+            }
+            await dbSession.CommitAsync(cancellationToken);
+        }
+        catch (Exception)
+        {
+            if (dbSession.Transaction is not null)
+            {
+                await dbSession.RollbackAsync(cancellationToken);
+            }
 
-        await dbSession.BeginTransactionAsync(cancellationToken);
-        var room = await roomRepository.CreateAsync(title, passwordHash, cancellationToken);
-        var creator = await participantRepository.CreateAsync(room.Id, creatorName, Shared.Models.ParticipantRole.Owner, cancellationToken);
-        initialParticipants.ForEach(x => participantRepository.CreateAsync(room.Id, x, cancellationToken: cancellationToken));
-        await dbSession.CommitAsync(cancellationToken);
+            return Results.Problem(
+                title: "Ошибка создания комнаты",
+                detail: "При обработке вашего запроса возникла ошибка. Попробуйте повторить запрос позднее",
+                statusCode: StatusCodes.Status500InternalServerError);
+        }
+        
+        var response = new CreateRoomResponse(room.InviteCode, room.Id, creator.Id, ParticipantRole.Owner, room.Version);
 
-        var response = new CreateRoomResponse(room.InviteCode, room.Id, creator.Id, Shared.Models.ParticipantRole.Owner, room.Version);
-
-        return Results.Created($"/rooms/{room.InviteCode}", response);
+        return Results.Created($"/api/rooms/{room.InviteCode}", response);
     }
 }

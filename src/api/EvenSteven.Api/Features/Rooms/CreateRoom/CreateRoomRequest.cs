@@ -4,5 +4,5 @@ public sealed record CreateRoomRequest(
     string Title,
     string CreatorName,
     string? Password,
-    string[] InitialParticipants
+    string[]? InitialParticipants = null
 );
