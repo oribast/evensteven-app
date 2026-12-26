@@ -38,11 +38,14 @@
 | `Id` | `Guid` | NO | - | PK |
 | `RoomId` | `Guid` | NO | - | Indexed, FK → `Rooms.Id` (`ON DELETE CASCADE`) |
 | `Name` | `string(100)` | NO | - | Отображаемое имя в рамках комнаты |
-| `Role` | `Int16` | NO | `0` | `ParticipantRole`: `0 = Member`, `1 = Admin` |
+| `Role` | `Int16` | NO | `0` | `ParticipantRole`: `0 = Member`, `1 = Admin`, `2 = Owner` |
 | `PairCode` | `string(6)` | YES | `NULL` | Временный одноразовый код привязки второго устройства |
 | `PairCodeExpiresAt` | `DateTime` (`DateTimeOffset?` в C#) | YES | `NULL` | Время истечения `PairCode` (UTC) |
 | `IsDeleted` | `bool` | NO | `false` | Мягкое удаление (не ломает историю трат) |
 | `CreatedAt` | `DateTime` (`DateTimeOffset` в C#) | NO | UTC now | Дата добавления |
+
+**Ключевые индексы:**
+- `IX_Participants_RoomId_Owner` (**UNIQUE**, частичный `WHERE Role = 2`) на `(RoomId)` — гарантирует, что в комнате не может быть больше одного `Owner`.
 
 ### `ParticipantDevices`
 
