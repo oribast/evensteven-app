@@ -252,7 +252,7 @@
                 <div class="flex-grow-1 min-w-0">
                     <div class="es-joined-name">@_currentParticipant.Name</div>
                     <div class="es-joined-meta es-mono">
-                        Роль: @(_currentParticipant.Role == 1 ? "Admin" : "Member") · @InviteCode
+                        Роль: @(_currentParticipant.Role switch { 2 => "Owner", 1 => "Admin", _ => "Member" }) · @InviteCode
                     </div>
                 </div>
             </div>

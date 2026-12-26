@@ -10,7 +10,7 @@
 - **Формат тел:** `application/json` (camelCase).
 - **Идентификаторы:** `Guid` (строки UUIDv7).
 - **Даты и время:** `DateTimeOffset` в формате ISO 8601 в UTC (например, `2026-12-23T09:54:00+00:00`).
-- **Роли участников:** `0` - `Member`, `1` - `Admin`.
+- **Роли участников:** `0` - `Member`, `1` - `Admin`, `2` - `Owner`.
 - **Деньги:** целое число в минимальных единицах (`long`), без `float`/`double`.
 - **Идентификация устройства:** `HttpOnly`-cookie `es_device` (в БД хранится только SHA-256 хэш, 64 hex-символа).
 - **Временный пропуск для запароленных комнат:** после успешного `verify-password` сервер выдаёт подписанный **JWT-токен** (TTL ~15 минут, привязан к `RoomId`).
@@ -37,7 +37,7 @@
 | `401` | Нет доступа (нужен пароль или привязка устройства) | `PASSWORD_REQUIRED`, `INVALID_PASSWORD`, `DEVICE_NOT_BOUND` |
 | `403` | Не хватает прав или действие запрещено настройкой | `ADMIN_REQUIRED`, `SELF_JOIN_DISABLED`, `ACTION_FORBIDDEN` |
 | `404` | Комната, участник или трата не найдены | `ROOM_NOT_FOUND`, `PARTICIPANT_NOT_FOUND`, `EXPENSE_NOT_FOUND` |
-| `409` | Конфликт состояния или гонка | `SLOT_TAKEN`, `VERSION_CONFLICT`, `LAST_ADMIN`, `ALREADY_REVERTED`, `INVALID_PAIR_CODE` |
+| `409` | Конфликт состояния или гонка | `SLOT_TAKEN`, `VERSION_CONFLICT`, `OWNER_CANNOT_LEAVE`, `ALREADY_REVERTED`, `INVALID_PAIR_CODE` |
 | `429` | Превышен лимит попыток (пароль / `PairCode`) | `RATE_LIMITED` |
 
 ---
@@ -53,7 +53,7 @@
 ## 3. Комнаты и вход
 
 ### `POST /api/rooms`
-Создаёт комнату, слот создателя с ролью `1` (`Admin`), при желании начальный список участников и привязывает текущий браузер (выставляет `es_device`, если cookie ещё нет).
+Создаёт комнату, слот создателя с ролью `2` (`Owner`), при желании начальный список участников и привязывает текущий браузер (выставляет `es_device`, если cookie ещё нет).
 
 **Тело запроса:**
 ```json
@@ -70,7 +70,7 @@
   "inviteCode": "k8mP2x9aBc",
   "roomId": "0194b8c2-1111-7000-8000-000000000001",
   "myParticipantId": "0194b8c2-1111-7000-8000-000000000010",
-  "role": 1,
+  "role": 2,
   "version": 1
 }
 ```
@@ -87,7 +87,7 @@
 - **Тело:** `{ "password": "..." }`
 - **Ответ:** `204 No Content` (передаёт пропуск) или `401 INVALID_PASSWORD` / `429 RATE_LIMITED`.
 
-### `PATCH /api/rooms/{inviteCode}/password` *(только `Admin`)*
+### `PATCH /api/rooms/{inviteCode}/password` *(только `Admin` или `Owner`)*
 Устанавливает, меняет или снимает (`null`) пароль комнаты. Существующие привязанные устройства продолжают работать.
 
 - **Тело:** `{ "password": "new-password" }` или `{ "password": null }`
@@ -97,7 +97,7 @@
 
 ## 4. Участники и устройства
 
-### `POST /api/rooms/{inviteCode}/participants` *(только `Admin`)*
+### `POST /api/rooms/{inviteCode}/participants` *(только `Admin` или `Owner`)*
 Добавляет новый свободный слот участника.
 
 - **Тело:** `{ "name": "Ольга", "expectedVersion": 1 }`
@@ -110,7 +110,7 @@
 - **Ответ `201 Created`:** `{ "myParticipantId": "0194b8c2-1111-7000-8000-000000000013", "role": 0, "version": 2 }`.
 - **Ошибки:** `403 SELF_JOIN_DISABLED`, `401 PASSWORD_REQUIRED`, `409 VERSION_CONFLICT`.
 
-### `PATCH /api/rooms/{inviteCode}/participants/{participantId}` *(только `Admin`)*
+### `PATCH /api/rooms/{inviteCode}/participants/{participantId}` *(только `Admin` или `Owner`)*
 Переименовывает участника.
 
 - **Тело:** `{ "name": "Ольга Иванова", "expectedVersion": 2 }`
@@ -121,7 +121,7 @@
 
 - **Ответ `200 OK`:** `{ "myParticipantId": "0194b8c2-1111-7000-8000-000000000011", "role": 0, "version": 2 }` (при гонке - `409 SLOT_TAKEN`).
 
-### `DELETE /api/rooms/{inviteCode}/participants/{participantId}` *(только `Admin`)*
+### `DELETE /api/rooms/{inviteCode}/participants/{participantId}` *(только `Admin` или `Owner`)*
 Удаляет участника:
 - если у участника **нет** истории в тратах/долях - **физическое** удаление;
 - если история **есть** - **мягкое** удаление (`IsDeleted = true`).
@@ -129,13 +129,13 @@
 - **Query:** `?expectedVersion=2`
 - **Ответ `200 OK`:** `{ "version": 3 }`.
 
-### `POST /api/rooms/{inviteCode}/participants/{participantId}/reset-access` *(только `Admin`)*
+### `POST /api/rooms/{inviteCode}/participants/{participantId}/reset-access` *(только `Admin` или `Owner`)*
 Отвязывает **все** устройства участника и очищает активный `PairCode`. Слот снова становится свободным.
 
-- **Ответ:** `204 No Content`. *(Если админ сбрасывает сам себя, блокируется с `409 LAST_ADMIN`, когда это последний активный `Admin`.)*
+- **Ответ:** `204 No Content`. *(Нельзя сбросить доступ `Owner` — `403 ACTION_FORBIDDEN` или `409 OWNER_CANNOT_LEAVE`.)*
 
-### `PATCH /api/rooms/{inviteCode}/participants/{participantId}/role` *(только `Admin`)*
-Меняет роль (`0` или `1`). Блокирует снятие роли у последнего админа (`409 LAST_ADMIN`).
+### `PATCH /api/rooms/{inviteCode}/participants/{participantId}/role` *(только `Admin` или `Owner`)*
+Меняет роль (`0` или `1`). Роль `Owner` (`2`) менять нельзя (`403 ACTION_FORBIDDEN`).
 
 ### `POST /api/rooms/{inviteCode}/me/pair-code` *(привязанное устройство)*
 Генерирует одноразовый 6-значный код (TTL 5 минут) для привязки второго устройства. Перезаписывает предыдущий активный код этого участника.
@@ -152,12 +152,12 @@
 Привязывает текущий браузер по 6-значному `PairCode`. **Не требует** выбора имени и **не требует** ввода пароля комнаты. Защищён rate-limit (5 попыток) и сбросом кода после 3-5 неверных попыток подряд.
 
 - **Тело:** `{ "pairCode": "482915" }`
-- **Поведение:** находит участника по `(RoomId, PairCode)`, проверяет срок действия, атомарно сбрасывает код и привязывает устройство (если браузер был ошибочно привязан к другому слоту в этой комнате - отвязывает старую привязку с проверкой последнего админа).
+- **Поведение:** находит участника по `(RoomId, PairCode)`, проверяет срок действия, атомарно сбрасывает код и привязывает устройство (если браузер был ошибочно привязан к другому слоту в этой комнате - отвязывает старую привязку с проверкой, что это не единственное устройство `Owner`).
 - **Ответ `200 OK`:** `{ "myParticipantId": "0194b8c2-1111-7000-8000-000000000010", "role": 1 }`.
 - **Ошибки:** `409 INVALID_PAIR_CODE`, `429 RATE_LIMITED`.
 
 ### `DELETE /api/rooms/{inviteCode}/me/device` *(привязанное устройство)*
-Кнопка «Это не я»: отвязывает **только текущий браузер**. Блокируется с `409 LAST_ADMIN`, если это единственное устройство последнего админа.
+Кнопка «Это не я»: отвязывает **только текущий браузер**. `Owner` не может покинуть комнату (отвязать единственное устройство) — он может только удалить комнату (`409 OWNER_CANNOT_LEAVE`).
 
 - **Ответ:** `204 No Content`.
 
@@ -190,7 +190,7 @@
 - **Проверки на сервере:** `amount > 0`, все участники принадлежат комнате и не удалены, нет дублей `participantId` в `entries`, `share >= 0`, `SUM(share) == amount`, `expectedVersion` совпадает. `createdById` всегда берётся из текущего устройства.
 - **Ответ `201 Created`:** созданная трата + обновлённое поле `version`.
 
-### `POST /api/rooms/{inviteCode}/expenses/{expenseId}/revert` *(доступно `Member` и `Admin`)*
+### `POST /api/rooms/{inviteCode}/expenses/{expenseId}/revert` *(доступно `Member`, `Admin`, `Owner`)*
 Мягко отменяет трату (`IsReverted = true`, фиксируются `revertedById` и `revertedAt`).
 
 - **Тело:** `{ "expectedVersion": 4 }`
