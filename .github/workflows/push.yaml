@@ -1,0 +1,28 @@
+name: Push code validations
+on:
+  push:
+    branches-ignore: [master]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-and-test:
+    name: Build and Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        run: dotnet restore EvenSteven.slnx
+      - name: Check code formatting
+        run: dotnet format EvenSteven.slnx --verify-no-changes --no-restore
+      - name: Build
+        run: dotnet build EvenSteven.slnx --no-restore --configuration Release
+      - name: Test
+        run: dotnet test --solution EvenSteven.slnx --no-build --configuration Release
