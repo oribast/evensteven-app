@@ -5,6 +5,7 @@ using EvenSteven.Infrastructure.Storage.Migrations;
 using EvenSteven.Infrastructure.Storage.Repositories;
 using EvenSteven.Infrastructure.Storage.Repositories.Interfaces;
 using EvenSteven.Infrastructure.Storage.TypeHandlers;
+using EvenSteven.Shared.FeaturesDTO.Rooms.CreateRoom;
 
 using FluentMigrator.Runner;
 
@@ -37,17 +38,7 @@ public class Program
 
         builder.Services.AddProblemDetails();
         builder.Services.AddScoped<CreateRoomHandler>();
-        // TODO: Change origins to env
-        builder.Services.AddCors(options =>
-        {
-            options.AddDefaultPolicy(policy =>
-                policy.WithOrigins("https://localhost:7053")
-                      .AllowAnyHeader()
-                      .AllowAnyMethod()
-                      .AllowCredentials());
-        });
 
-        builder.Services.AddControllers();
         // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
         builder.Services.AddOpenApi();
 
@@ -67,9 +58,8 @@ public class Program
         }
 
         app.UseHttpsRedirection();
-        app.UseCors();
-
-        app.UseAuthorization();
+        app.UseBlazorFrameworkFiles();
+        app.UseStaticFiles();
 
 
         app.MapPost("/api/rooms", (
@@ -78,6 +68,8 @@ public class Program
             CreateRoomHandler handler,
             CancellationToken cancellationToken) =>
             handler.HandleAsync(request, httpContext, cancellationToken));
+
+        app.MapFallbackToFile("index.html");
 
         app.Run();
     }

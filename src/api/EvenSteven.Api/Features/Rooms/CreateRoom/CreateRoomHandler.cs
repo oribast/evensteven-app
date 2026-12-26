@@ -6,6 +6,7 @@ using EvenSteven.Infrastructure.Services.PasswordHasher;
 using EvenSteven.Infrastructure.Storage.DbSession;
 using EvenSteven.Infrastructure.Storage.Repositories.Interfaces;
 using EvenSteven.Shared.Errors;
+using EvenSteven.Shared.FeaturesDTO.Rooms.CreateRoom;
 using EvenSteven.Shared.Models;
 
 namespace EvenSteven.Api.Features.Rooms.CreateRoom;
