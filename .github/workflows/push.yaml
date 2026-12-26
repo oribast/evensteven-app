@@ -1,28 +1,86 @@
 name: Push code validations
+
 on:
   push:
     branches-ignore: [master]
+
 permissions:
   contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
-  build-and-test:
-    name: Build and Test
+  format:
+    name: Format check
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
+
       - name: Restore dependencies
         run: dotnet restore EvenSteven.slnx
+
       - name: Check code formatting
         run: dotnet format EvenSteven.slnx --verify-no-changes --no-restore
+
+  build:
+    name: Build & Analyzers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore EvenSteven.slnx
+
       - name: Build
         run: dotnet build EvenSteven.slnx --no-restore --configuration Release
-      - name: Test
-        run: dotnet test --solution EvenSteven.slnx --no-build --configuration Release
+
+      - name: Upload test artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-artifacts
+          retention-days: 1
+          path: tests/**/bin/Release/
+
+  unit-tests:
+    name: Unit (${{ matrix.name }})
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: SplitterTests
+            dll: tests/EvenSteven.SplitterTests/bin/Release/net10.0/EvenSteven.SplitterTests.dll
+          - name: RepositoryTests
+            dll: tests/EvenSteven.RepositoryTests/bin/Release/net10.0/EvenSteven.RepositoryTests.dll
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Download test artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: test-artifacts
+          path: tests
+
+      - name: Run tests
+        run: dotnet "${{ matrix.dll }}"
