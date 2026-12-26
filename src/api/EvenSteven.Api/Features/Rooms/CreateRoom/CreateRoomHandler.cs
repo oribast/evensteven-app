@@ -1,3 +1,8 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
+using System.Text;
+
+using EvenSteven.Infrastructure.Services.PasswordHasher;
 using EvenSteven.Infrastructure.Storage.DbSession;
 using EvenSteven.Infrastructure.Storage.Repositories.Interfaces;
 using EvenSteven.Shared.Errors;
@@ -5,18 +10,85 @@ using EvenSteven.Shared.Models;
 
 namespace EvenSteven.Api.Features.Rooms.CreateRoom;
 
-public class CreateRoomHandler(IDbSession dbSession, IRoomRepository roomRepository, IParticipantRepository participantRepository)
+public partial class CreateRoomHandler(
+    ILogger<CreateRoomHandler> logger,
+    IDbSession dbSession,
+    IRoomRepository roomRepository,
+    IParticipantRepository participantRepository,
+    IParticipantDeviceRepository participantDeviceRepository)
 {
-    public async Task<IResult> HandleAsync(CreateRoomRequest request, CancellationToken cancellationToken)
-    {
-        var errors = new List<ValidationError>();
+    private const string DeviceCookieName = "es_device";
 
-        var title = request.Title?.Trim() ?? string.Empty;
-        var creatorName = request.CreatorName?.Trim() ?? string.Empty;
-        var password = string.IsNullOrWhiteSpace(request.Password) ? null : request.Password.Trim();
-        var initialParticipants = request.InitialParticipants?
+    public async Task<IResult> HandleAsync(CreateRoomRequest request, HttpContext httpContext, CancellationToken cancellationToken)
+    {
+        var title = RetrieveTitle(request);
+        var creatorName = RetrieveCreatorName(request);
+        var password = RetrievePassword(request);
+        var initialParticipants = RetrieveInitialParticipants(request);
+
+        var errors = ValidateRequest(title, creatorName, initialParticipants);
+        if (errors.Count > 0)
+        {
+            return Results.Problem(
+                title: "Ошибка валидации",
+                detail: "Проверьте корректность переданных полей",
+                statusCode: StatusCodes.Status400BadRequest,
+                extensions: new Dictionary<string, object?>
+                {
+                    ["code"] = "VALIDATION_ERROR",
+                    ["errors"] = errors
+                });
+        }
+
+        var rawToken = GetOrCreateDeviceToken(httpContext);
+        var deviceTokenHash = HashDeviceToken(rawToken);
+
+        var passwordHash = password is null ? password : await PasswordHasher.HashAsync(password);
+        Room room;
+        Participant creator;
+        try
+        {
+            await dbSession.BeginTransactionAsync(cancellationToken);
+            room = await roomRepository.CreateAsync(title, passwordHash, cancellationToken);
+            creator = await participantRepository.CreateAsync(room.Id, creatorName, ParticipantRole.Owner, cancellationToken);
+            await participantDeviceRepository.AddAsync(creator.Id, deviceTokenHash, room.Id, cancellationToken);
+            foreach (var participantName in initialParticipants)
+            {
+                await participantRepository.CreateAsync(room.Id, participantName, cancellationToken: cancellationToken);
+            }
+            await dbSession.CommitAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            if (dbSession.Transaction is not null)
+            {
+                await dbSession.RollbackAsync(cancellationToken);
+            }
+
+            LogCreateRoomFailed(logger, ex);
+
+            return Results.Problem(
+                title: "Ошибка создания комнаты",
+                detail: "При обработке вашего запроса возникла ошибка. Попробуйте повторить запрос позднее",
+                statusCode: StatusCodes.Status500InternalServerError);
+        }
+
+        AppendDeviceCookie(httpContext, rawToken);
+        var response = new CreateRoomResponse(room.InviteCode, room.Id, creator.Id, ParticipantRole.Owner, room.Version);
+
+        return Results.Created($"/api/rooms/{room.InviteCode}", response);
+    }
+
+    private static string RetrieveTitle(CreateRoomRequest request) => request.Title?.Trim() ?? string.Empty;
+    private static string RetrieveCreatorName(CreateRoomRequest request) => request.CreatorName?.Trim() ?? string.Empty;
+    private static string? RetrievePassword(CreateRoomRequest request) => string.IsNullOrWhiteSpace(request.Password) ? null : request.Password.Trim();
+    private static List<string> RetrieveInitialParticipants(CreateRoomRequest request) => request.InitialParticipants?
                 .Select(x => x?.Trim() ?? string.Empty)
                 .ToList() ?? [];
+
+    private static List<ValidationError> ValidateRequest(string title, string creatorName, List<string> initialParticipants)
+    {
+        var errors = new List<ValidationError>();
 
         if (title.IsWhiteSpace())
         {
@@ -79,49 +151,30 @@ public class CreateRoomHandler(IDbSession dbSession, IRoomRepository roomReposit
                 ));
         }
 
-        if (errors.Count > 0)
-        {
-            return Results.Problem(
-                title: "Ошибка валидации",
-                detail: "Проверьте корректность переданных полей",
-                statusCode: StatusCodes.Status400BadRequest,
-                extensions: new Dictionary<string, object?>
-                {
-                    ["code"] = "VALIDATION_ERROR",
-                    ["errors"] = errors
-                });
-        }
-
-        // TODO: Add password hashing
-        var passwordHash = password;
-        Room room;
-        Participant creator;
-        try
-        {
-            await dbSession.BeginTransactionAsync(cancellationToken);
-            room = await roomRepository.CreateAsync(title, passwordHash, cancellationToken);
-            creator = await participantRepository.CreateAsync(room.Id, creatorName, ParticipantRole.Owner, cancellationToken);
-            foreach (var participantName in initialParticipants)
-            {
-                await participantRepository.CreateAsync(room.Id, participantName, cancellationToken: cancellationToken);
-            }
-            await dbSession.CommitAsync(cancellationToken);
-        }
-        catch (Exception)
-        {
-            if (dbSession.Transaction is not null)
-            {
-                await dbSession.RollbackAsync(cancellationToken);
-            }
-
-            return Results.Problem(
-                title: "Ошибка создания комнаты",
-                detail: "При обработке вашего запроса возникла ошибка. Попробуйте повторить запрос позднее",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
-        
-        var response = new CreateRoomResponse(room.InviteCode, room.Id, creator.Id, ParticipantRole.Owner, room.Version);
-
-        return Results.Created($"/api/rooms/{room.InviteCode}", response);
+        return errors;
     }
+
+    private static string GetOrCreateDeviceToken(HttpContext httpContext)
+    {
+        return httpContext.Request.Cookies.TryGetValue(DeviceCookieName, out var rawToken)
+                && !string.IsNullOrWhiteSpace(rawToken)
+            ? rawToken
+            : Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
+    }
+
+    private static string HashDeviceToken(string rawToken) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(rawToken)));
+
+    private static void AppendDeviceCookie(HttpContext httpContext, string rawToken) =>
+        httpContext.Response.Cookies.Append(DeviceCookieName, rawToken, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = true,
+            SameSite = SameSiteMode.Lax,
+            MaxAge = TimeSpan.FromDays(400),
+            Path = "/"
+        });
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to create room")]
+    private static partial void LogCreateRoomFailed(ILogger logger, Exception exception);
 }
