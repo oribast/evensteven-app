@@ -1,4 +1,5 @@
 using EvenSteven.BlazorWeb.Services;
+using EvenSteven.BlazorWeb.Services.Api;
 
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
@@ -15,6 +16,8 @@ public class Program
 
         builder.Services.AddScoped<LocalStorageService>();
         builder.Services.AddScoped<ThemeToggler>();
+        builder.Services.AddScoped<ApiHttpClient>();
+        builder.Services.AddScoped<RoomApiClient>();
         builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 
         await builder.Build().RunAsync();

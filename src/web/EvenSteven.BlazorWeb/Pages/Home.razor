@@ -346,7 +346,7 @@
 
         _isActionError = false;
         _actionFeedback = null;
-        NavigationManager.NavigateTo($"/r/{Uri.EscapeDataString(code)}");
+        NavigationManager.NavigateTo($"/rooms/{Uri.EscapeDataString(code)}");
     }
 
     private void ApplyPreset(long kopecks, int count)

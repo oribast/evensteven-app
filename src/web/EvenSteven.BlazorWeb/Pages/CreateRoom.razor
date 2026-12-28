@@ -1,6 +1,11 @@
 @page "/create"
 @layout FocusLayout
+@using EvenSteven.BlazorWeb.Services.Api
+@using EvenSteven.Shared.Errors
 @using EvenSteven.Shared.FeaturesDTO.Rooms.CreateRoom
+
+@inject RoomApiClient RoomApi
+@inject NavigationManager NavigationManager
 
 <PageTitle>Создать комнату - EvenSteven</PageTitle>
 
@@ -143,8 +148,10 @@
                         }
                     </div>
 
-                    <button type="submit" class="es-btn es-btn--primary es-btn--lg w-100 es-create-submit">
-                        <span>Создать комнату</span>
+                    <button type="submit"
+                            class="es-btn es-btn--primary es-btn--lg w-100 es-create-submit"
+                            disabled="@_isSubmitting">
+                        <span>@(_isSubmitting ? "Создание..." : "Создать комнату")</span>
                         <span class="es-arrow">→</span>
                     </button>
 
@@ -166,6 +173,8 @@
     private ElementReference _creatorInput;
     private ElementReference _participantInput;
     private ElementReference _passwordInput;
+
+    private bool _isSubmitting;
 
     private bool _titleInitialized;
     private string _roomTitle = string.Empty;
@@ -274,7 +283,52 @@
             _password,
             [.. _initialParticipants]));
 
-        foreach (var error in CreateRoomValidator.Validate(normalized))
+        firstInvalid = ApplyValidationErrors(CreateRoomValidator.Validate(normalized), firstInvalid);
+
+        if (firstInvalid is not null)
+        {
+            await firstInvalid.Value.FocusAsync();
+            return;
+        }
+
+        _isSubmitting = true;
+        try
+        {
+            var result = await RoomApi.CreateRoomAsync(normalized);
+            if (result.IsSuccess)
+            {
+                NavigationManager.NavigateTo($"/rooms/{result.Value!.InviteCode}");
+                return;
+            }
+
+            if (result.IsNetworkError)
+            {
+                _feedback = "Нет соединения с сервером. Попробуйте ещё раз позднее.";
+                return;
+            }
+
+            if (result.Errors is { Count: > 0 })
+            {
+                var firstServerInvalid = ApplyValidationErrors(result.Errors, null);
+                if (firstServerInvalid is not null)
+                {
+                    await firstServerInvalid.Value.FocusAsync();
+                }
+            }
+
+            _feedback = result.Detail ?? result.Title ?? "Не удалось создать комнату.";
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private ElementReference? ApplyValidationErrors(
+        IEnumerable<ValidationError> errors,
+        ElementReference? firstInvalid)
+    {
+        foreach (var error in errors)
         {
             switch (error.Field)
             {
@@ -297,14 +351,6 @@
             }
         }
 
-        if (firstInvalid is not null)
-        {
-            await firstInvalid.Value.FocusAsync();
-            return;
-        }
-
-        var total = _initialParticipants.Count + 1;
-        var pwdText = normalized.Password is null ? "без пароля" : "с паролем";
-        _feedback = $"Комната «{normalized.Title}» ({total} уч., {pwdText}) готова к созданию после подключения API.";
+        return firstInvalid;
     }
 }
