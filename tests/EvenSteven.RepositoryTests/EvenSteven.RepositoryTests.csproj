@@ -24,6 +24,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\api\EvenSteven.Infrastructure\EvenSteven.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\EvenSteven.Shared\EvenSteven.Shared.csproj" />
+    <ProjectReference Include="..\EvenSteven.Tests.Shared\EvenSteven.Tests.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>

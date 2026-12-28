@@ -8,14 +8,14 @@ using FluentMigrator.Runner;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace EvenSteven.RepositoryTests;
+namespace EvenSteven.Tests.Shared;
 
 public class TestDatabase(string dbPath, string connectionString) : IAsyncDisposable
 {
     public string DbPath { get; } = dbPath;
     public string ConnectionString { get; } = connectionString;
 
-    public static TestDatabase Create()
+    public static TestDatabase Create(bool runMigrations = true)
     {
         string baseDir = AppDomain.CurrentDomain.BaseDirectory;
         string projectRoot = Path.GetFullPath(Path.Combine(baseDir, "../../../"));
@@ -32,8 +32,11 @@ public class TestDatabase(string dbPath, string connectionString) : IAsyncDispos
             ForeignKeys = true
         }.ConnectionString;
 
-        RunMigration(testConnectionString);
-
+        if (runMigrations)
+        {
+            RunMigration(testConnectionString);
+        }
+        
         return new TestDatabase(fullDatabasePath, testConnectionString);
     }
 

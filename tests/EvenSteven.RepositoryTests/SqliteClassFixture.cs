@@ -2,6 +2,7 @@ using EvenSteven.Infrastructure.Storage.ConnectionFactory;
 using EvenSteven.Infrastructure.Storage.DbSession;
 using EvenSteven.Infrastructure.Storage.Repositories;
 using EvenSteven.Infrastructure.Storage.Repositories.Interfaces;
+using EvenSteven.Tests.Shared;
 
 namespace EvenSteven.RepositoryTests;
 
