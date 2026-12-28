@@ -1,5 +1,6 @@
 @page "/create"
 @layout FocusLayout
+@using EvenSteven.Shared.FeaturesDTO.Rooms.CreateRoom
 
 <PageTitle>Создать комнату - EvenSteven</PageTitle>
 
@@ -23,7 +24,7 @@
                                        type="text"
                                        class="es-input w-100 @(_titleError is not null ? "es-input--error" : "")"
                                        placeholder="Поездка в Сочи, Ужин"
-                                       maxlength="200"
+                                       maxlength="@CreateRoomValidator.MaxTitleLength"
                                        autocomplete="off"
                                        aria-invalid="@(_titleError is not null)"
                                        @bind="_roomTitle"
@@ -44,7 +45,7 @@
                                        type="text"
                                        class="es-input w-100 @(_creatorError is not null ? "es-input--error" : "")"
                                        placeholder="Например, Алексей"
-                                       maxlength="100"
+                                       maxlength="@CreateRoomValidator.MaxNameLength"
                                        autocomplete="given-name"
                                        aria-invalid="@(_creatorError is not null)"
                                        @bind="_creatorName"
@@ -68,7 +69,7 @@
                                    type="text"
                                    class="es-input flex-grow-1 @(_participantError is not null ? "es-input--error" : "")"
                                    placeholder="Имя участника"
-                                   maxlength="100"
+                                   maxlength="@CreateRoomValidator.MaxNameLength"
                                    autocomplete="off"
                                    aria-invalid="@(_participantError is not null)"
                                    @bind="_newParticipantName"
@@ -119,11 +120,16 @@
                         </label>
                         <div class="es-password-wrap">
                             <input id="room-password"
+                                   @ref="_passwordInput"
                                    type="@(_showPassword ? "text" : "password")"
-                                   class="es-input w-100 es-password-input"
+                                   class="es-input w-100 es-password-input @(_passwordError is not null ? "es-input--error" : "")"
                                    placeholder="Введите пароль"
+                                   maxlength="@CreateRoomValidator.MaxPasswordLength"
                                    autocomplete="new-password"
-                                   @bind="_password" />
+                                   aria-invalid="@(_passwordError is not null)"
+                                   @bind="_password"
+                                   @bind:event="oninput"
+                                   @bind:after="ClearPasswordError" />
                             <button type="button"
                                     class="es-password-toggle es-mono"
                                     aria-label="@(_showPassword ? "Скрыть пароль" : "Показать пароль")"
@@ -131,6 +137,10 @@
                                 @(_showPassword ? "Скрыть" : "Показать")
                             </button>
                         </div>
+                        @if (_passwordError is not null)
+                        {
+                            <div class="es-field-error es-mono">@_passwordError</div>
+                        }
                     </div>
 
                     <button type="submit" class="es-btn es-btn--primary es-btn--lg w-100 es-create-submit">
@@ -155,6 +165,7 @@
     private ElementReference _titleInput;
     private ElementReference _creatorInput;
     private ElementReference _participantInput;
+    private ElementReference _passwordInput;
 
     private bool _titleInitialized;
     private string _roomTitle = string.Empty;
@@ -163,6 +174,7 @@
     private string? _titleError;
     private string? _creatorError;
     private string? _participantError;
+    private string? _passwordError;
     private readonly List<string> _initialParticipants = [];
     private string _password = string.Empty;
     private bool _showPassword;
@@ -185,6 +197,7 @@
     private void ClearTitleError() => _titleError = null;
     private void ClearCreatorError() => _creatorError = null;
     private void ClearParticipantError() => _participantError = null;
+    private void ClearPasswordError() => _passwordError = null;
 
     private async Task HandleParticipantKeyDown(KeyboardEventArgs e)
     {
@@ -204,23 +217,10 @@
             return true;
         }
 
-        if (name.Length > 100)
+        var error = CreateRoomValidator.ValidateNewParticipant(_newParticipantName, _creatorName, _initialParticipants);
+        if (error is not null)
         {
-            _participantError = "Не длиннее 100 символов.";
-            await _participantInput.FocusAsync();
-            return false;
-        }
-
-        if (string.Equals(name, _creatorName.Trim(), StringComparison.OrdinalIgnoreCase))
-        {
-            _participantError = "Вы уже указаны как создатель комнаты.";
-            await _participantInput.FocusAsync();
-            return false;
-        }
-
-        if (_initialParticipants.Any(p => string.Equals(p, name, StringComparison.OrdinalIgnoreCase)))
-        {
-            _participantError = $"«{name}» уже в списке.";
+            _participantError = error.Message;
             await _participantInput.FocusAsync();
             return false;
         }
@@ -249,50 +249,51 @@
         _titleError = null;
         _creatorError = null;
         _participantError = null;
+        _passwordError = null;
 
-        var title = _roomTitle.Trim();
-        var creator = _creatorName.Trim();
         ElementReference? firstInvalid = null;
-
-        if (string.IsNullOrWhiteSpace(title))
-        {
-            _titleError = "Введите название комнаты.";
-            firstInvalid ??= _titleInput;
-        }
-
-        if (string.IsNullOrWhiteSpace(creator))
-        {
-            _creatorError = "Введите ваше имя.";
-            firstInvalid ??= _creatorInput;
-        }
-        else if (_initialParticipants.Any(p => string.Equals(p, creator, StringComparison.OrdinalIgnoreCase)))
-        {
-            _creatorError = "Это имя уже добавлено в список участников.";
-            firstInvalid ??= _creatorInput;
-        }
 
         if (!string.IsNullOrWhiteSpace(_newParticipantName))
         {
-            var name = _newParticipantName.Trim();
-            if (name.Length > 100)
+            var participantError = CreateRoomValidator.ValidateNewParticipant(_newParticipantName, _creatorName, _initialParticipants);
+            if (participantError is not null)
             {
-                _participantError = "Не длиннее 100 символов.";
+                _participantError = participantError.Message;
                 firstInvalid ??= _participantInput;
             }
-            else if (string.Equals(name, creator, StringComparison.OrdinalIgnoreCase))
+            else
             {
-                _participantError = "Вы уже указаны как создатель комнаты.";
-                firstInvalid ??= _participantInput;
-            }
-            else if (_initialParticipants.Any(p => string.Equals(p, name, StringComparison.OrdinalIgnoreCase)))
-            {
-                _participantError = $"«{name}» уже в списке.";
-                firstInvalid ??= _participantInput;
-            }
-            else if (firstInvalid is null)
-            {
-                _initialParticipants.Add(name);
+                _initialParticipants.Add(_newParticipantName.Trim());
                 _newParticipantName = string.Empty;
+            }
+        }
+
+        var normalized = CreateRoomValidator.Normalize(new CreateRoomRequest(
+            _roomTitle,
+            _creatorName,
+            _password,
+            [.. _initialParticipants]));
+
+        foreach (var error in CreateRoomValidator.Validate(normalized))
+        {
+            switch (error.Field)
+            {
+                case "title" when _titleError is null:
+                    _titleError = error.Message;
+                    firstInvalid ??= _titleInput;
+                    break;
+                case "creatorName" when _creatorError is null:
+                    _creatorError = error.Message;
+                    firstInvalid ??= _creatorInput;
+                    break;
+                case "initialParticipants" when _participantError is null:
+                    _participantError = error.Message;
+                    firstInvalid ??= _participantInput;
+                    break;
+                case "password" when _passwordError is null:
+                    _passwordError = error.Message;
+                    firstInvalid ??= _passwordInput;
+                    break;
             }
         }
 
@@ -303,7 +304,7 @@
         }
 
         var total = _initialParticipants.Count + 1;
-        var pwdText = string.IsNullOrEmpty(_password) ? "без пароля" : "с паролем";
-        _feedback = $"Комната «{title}» ({total} уч., {pwdText}) готова к созданию после подключения API.";
+        var pwdText = normalized.Password is null ? "без пароля" : "с паролем";
+        _feedback = $"Комната «{normalized.Title}» ({total} уч., {pwdText}) готова к созданию после подключения API.";
     }
 }
