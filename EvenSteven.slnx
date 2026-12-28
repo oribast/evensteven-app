@@ -12,7 +12,7 @@
     <Project Path="src/web/EvenSteven.BlazorWeb/EvenSteven.BlazorWeb.csproj" Id="4091e749-5e93-4a61-a5f8-d33239b6a7f6" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/EvenSteven.IntegrationalTests/EvenSteven.IntegrationalTests.csproj" Id="774133aa-bb7b-4336-9989-256df9ba5cfa" />
+    <Project Path="tests/EvenSteven.IntegrationTests/EvenSteven.IntegrationTests.csproj" Id="774133aa-bb7b-4336-9989-256df9ba5cfa" />
     <Project Path="tests/EvenSteven.RepositoryTests/EvenSteven.RepositoryTests.csproj" Id="78027349-5df1-4f97-b4b5-becc66f7dc7c" />
     <Project Path="tests/EvenSteven.SplitterTests/EvenSteven.SplitterTests.csproj" Id="0c72e6de-afaf-4df6-b4fc-3ab9a6b85188" />
     <Project Path="tests/EvenSteven.Tests.Shared/EvenSteven.Tests.Shared.csproj" Id="9322d72f-d221-4463-a63e-16bf52857176" />

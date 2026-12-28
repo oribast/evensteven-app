@@ -36,7 +36,7 @@ public class TestDatabase(string dbPath, string connectionString) : IAsyncDispos
         {
             RunMigration(testConnectionString);
         }
-        
+
         return new TestDatabase(fullDatabasePath, testConnectionString);
     }
 

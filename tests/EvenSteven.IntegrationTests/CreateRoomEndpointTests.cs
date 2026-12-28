@@ -1,4 +1,4 @@
-namespace EvenSteven.IntegrationalTests;
+namespace EvenSteven.IntegrationTests;
 
 public sealed class CreateRoomEndpointTests(EvenStevenApiFactory factory) : IClassFixture<EvenStevenApiFactory>, IAsyncLifetime
 {

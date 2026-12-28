@@ -46,6 +46,6 @@ public class ApiHttpClient(HttpClient httpClient)
             {
                 return ApiResult.Failure<TResponse>((int)response.StatusCode);
             }
-        }   
+        }
     }
 }

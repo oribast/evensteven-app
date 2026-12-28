@@ -4,7 +4,7 @@ using EvenSteven.Tests.Shared;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 
-namespace EvenSteven.IntegrationalTests;
+namespace EvenSteven.IntegrationTests;
 
 public sealed class EvenStevenApiFactory : WebApplicationFactory<Program>
 {

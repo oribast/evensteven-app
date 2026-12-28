@@ -84,3 +84,25 @@ jobs:
 
       - name: Run tests
         run: dotnet "${{ matrix.dll }}"
+  
+  integration-tests:
+    name: Integration
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Download test artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: test-artifacts
+          path: tests
+
+      - name: Run tests
+        run: dotnet tests/EvenSteven.IntegrationTests/bin/Release/net10.0/EvenSteven.IntegrationTests.dll
